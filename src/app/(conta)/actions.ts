@@ -1,7 +1,6 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { headers } from 'next/headers'
 import {
   login,
   logout,
@@ -23,8 +22,7 @@ const str = (f: FormData, k: string) => {
 export async function loginAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const next = safeNext(str(form, 'next'))
   try {
-    const ua = (await headers()).get('user-agent')
-    const { token } = await login(str(form, 'email'), str(form, 'password'), ua)
+    const { token } = await login(str(form, 'email'), str(form, 'password'))
     await setSessionCookie(token)
   } catch (err) {
     return { ...toActionError(err), data: { email: str(form, 'email') } }
@@ -36,8 +34,7 @@ export async function registerAction(_prev: ActionState, form: FormData): Promis
   const next = safeNext(str(form, 'next'))
   try {
     await registerUser({ fullName: str(form, 'fullName'), email: str(form, 'email'), password: str(form, 'password') }, next)
-    const ua = (await headers()).get('user-agent')
-    const { token } = await login(str(form, 'email'), str(form, 'password'), ua)
+    const { token } = await login(str(form, 'email'), str(form, 'password'))
     await setSessionCookie(token)
   } catch (err) {
     return { ...toActionError(err), data: { email: str(form, 'email'), fullName: str(form, 'fullName') } }

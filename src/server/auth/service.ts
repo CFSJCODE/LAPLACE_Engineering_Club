@@ -142,7 +142,7 @@ async function signInWithPassword(email: string, password: string): Promise<{ id
   throw new Error(`Falha no serviço de identidade (${res.status}).`)
 }
 
-export async function login(emailRaw: string, password: string, _userAgent?: string | null) {
+export async function login(emailRaw: string, password: string) {
   const email = emailSchema.safeParse(emailRaw)
   const generic = new DomainError('NAO_AUTENTICADO', 'E-mail ou senha incorretos.')
   if (!email.success || !password) throw generic

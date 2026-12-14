@@ -61,7 +61,7 @@ export function SiteHeader({ user }: Props) {
           <ul className="flex items-center gap-1">
             {links.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="rounded-md px-3 py-2 text-sm font-semibold text-ink-foreground/90 transition-colors duration-150 hover:bg-ink-raised hover:text-ink-foreground">
+                <Link href={l.href} className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold text-ink-foreground/90 transition-colors duration-150 hover:bg-ink-raised hover:text-ink-foreground">
                   {l.label}
                 </Link>
               </li>

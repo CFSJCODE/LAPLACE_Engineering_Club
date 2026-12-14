@@ -5,7 +5,7 @@ const config = [
   ...nextVitals,
   ...nextTs,
   {
-    ignores: ['.next/**', 'node_modules/**', '.data/**', 'Laplace/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts'],
+    ignores: ['.next/**', 'node_modules/**', '.data/**', 'Laplace/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts', 'scripts/*.cjs'],
   },
 ]
 

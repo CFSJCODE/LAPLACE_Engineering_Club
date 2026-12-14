@@ -7,16 +7,18 @@ import { Button } from '@/components/ui/button'
 
 /** Menu recolhível abaixo de 900px. Fecha com Esc, ao navegar e ao clicar fora. */
 export function MobileMenu({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
   const id = useId()
   const pathname = usePathname()
   const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => setOpen(false), [pathname])
+  // Guarda em qual rota o menu foi aberto: ao navegar, ele deixa de estar aberto sem efeito extra.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
+  const setOpen = (v: boolean | ((prev: boolean) => boolean)) =>
+    setOpenOn((prev) => ((typeof v === 'function' ? v(prev === pathname) : v) ? pathname : null))
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    const onClick = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenOn(null)
+    const onClick = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpenOn(null)
     document.addEventListener('keydown', onKey)
     document.addEventListener('mousedown', onClick)
     return () => {
