@@ -31,3 +31,4 @@ ui-debug.log
 
 .vercel
 .env*
+!.env.example

@@ -1,0 +1,11 @@
+.env*
+!.env.example
+.data
+.firebase
+Laplace
+*.pdf
+*.log
+playwright-report
+test-results
+docs/evidencias
+docs/legado-postgres
