@@ -3,7 +3,7 @@ import type { BusinessCalendar } from '@/domain/dates'
 import type { Tx } from './db'
 
 export const isDemoMode = () => process.env.DEMO_MODE === 'true'
-export const appUrl = () => process.env.APP_URL ?? 'http://localhost:3000'
+export const appUrl = () => process.env.APP_URL ?? 'http://localhost:3100'
 
 export type Settings = BusinessCalendar & { holdMinutes: number }
 

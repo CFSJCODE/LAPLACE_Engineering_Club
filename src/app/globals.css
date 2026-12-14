@@ -1,0 +1,182 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '../styles/laplace.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Tokens semânticos no formato do shadcn/ui.
+   60/30/10: azul como base (fundo, navegação), marfim nas superfícies de leitura, cobre e turquesa nos destaques. */
+:root {
+  --radius: 0.625rem;
+
+  --background: var(--lp-azul);
+  --foreground: var(--lp-marfim);
+
+  --card: var(--lp-marfim);
+  --card-foreground: var(--lp-azul-950);
+  --popover: var(--lp-marfim);
+  --popover-foreground: var(--lp-azul-950);
+
+  --primary: var(--lp-cobre);
+  --primary-foreground: var(--lp-azul-950);
+  --secondary: var(--lp-turquesa);
+  --secondary-foreground: var(--lp-azul-950);
+
+  --muted: var(--lp-marfim-200);
+  --muted-foreground: var(--lp-cinza-600);
+  --accent: var(--lp-marfim-200);
+  --accent-foreground: var(--lp-azul);
+
+  --destructive: var(--lp-tijolo);
+  --destructive-foreground: var(--lp-marfim);
+
+  --success: var(--lp-turquesa-700);
+  --warning: var(--lp-cobre-700);
+
+  --border: var(--lp-marfim-300);
+  --input: #b9ad93;
+  --ring: var(--lp-cobre);
+
+  /* Superfícies escuras (cabeçalho, barra lateral, hero) */
+  --ink: var(--lp-azul);
+  --ink-raised: var(--lp-azul-800);
+  --ink-line: rgba(245, 241, 232, 0.14);
+  --ink-foreground: var(--lp-marfim);
+  --ink-muted: var(--lp-cinza-300);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-line: var(--ink-line);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+
+  /* Paleta nomeada, para quando o sentido é a marca e não o papel */
+  --color-azul: var(--lp-azul);
+  --color-azul-950: var(--lp-azul-950);
+  --color-azul-800: var(--lp-azul-800);
+  --color-azul-700: var(--lp-azul-700);
+  --color-cobre: var(--lp-cobre);
+  --color-cobre-700: var(--lp-cobre-700);
+  --color-cobre-300: var(--lp-cobre-300);
+  --color-marfim: var(--lp-marfim);
+  --color-marfim-200: var(--lp-marfim-200);
+  --color-marfim-300: var(--lp-marfim-300);
+  --color-turquesa: var(--lp-turquesa);
+  --color-turquesa-700: var(--lp-turquesa-700);
+  --color-cinza: var(--lp-cinza);
+  --color-cinza-600: var(--lp-cinza-600);
+  --color-cinza-300: var(--lp-cinza-300);
+
+  --font-sans: var(--ff-manrope), Manrope, Arial, sans-serif;
+  --font-heading: var(--ff-space), 'Space Grotesk', Arial, sans-serif;
+  --font-mono: var(--ff-plex), 'IBM Plex Mono', Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --ease-laplace: var(--lp-ease);
+  --ease-laplace-out: var(--lp-ease-out);
+
+  --animate-pop-in: lp-pop-in var(--lp-standard) var(--lp-ease-out) both;
+  --animate-shake: lp-shake 360ms var(--lp-ease) 1;
+  --animate-slide-in: lp-slide-in var(--lp-standard) var(--lp-ease-out) both;
+}
+
+@keyframes lp-pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes lp-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes lp-slide-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 88px;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-weight: 500;
+    line-height: 1.55;
+  }
+  h1, h2, h3, h4 {
+    @apply font-heading font-bold tracking-tight;
+    line-height: 1.12;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  .font-mono, time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Vidro: só para cartões flutuantes de reserva, sobreposições e dicas. */
+  .glass {
+    background: var(--lp-azul);
+    border: 1px solid var(--lp-glass-border);
+    color: var(--lp-marfim);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .glass {
+      background: var(--lp-glass-bg);
+      backdrop-filter: blur(var(--lp-glass-blur)) saturate(1.2);
+    }
+  }
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground;
+  }
+  /* Traço de sinal: o motivo gráfico da marca (osciloscópio), usado com parcimônia. */
+  .signal-rule {
+    height: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'%3E%3Cpath d='M0 7h18l4-6 6 12 6-12 6 12 4-6h76' fill='none' stroke='%23b8860b' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center;
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
