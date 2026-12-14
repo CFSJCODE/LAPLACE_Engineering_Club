@@ -1,1 +1,9 @@
-{ "indexes": [], "fieldOverrides": [] }
+{
+  "indexes": [
+    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "holdExpiresAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "upgrades", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "expiresAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "paymentEvents", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "chargeId", "order": "ASCENDING" }, { "fieldPath": "receivedAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "demoMailbox", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "to", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}
