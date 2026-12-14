@@ -4,6 +4,7 @@ import { logoutAction } from '@/app/(conta)/actions'
 import { Button } from '@/components/ui/button'
 import { MobileMenu } from './MobileMenu'
 import type { Role } from '@/server/roles'
+import { panelHome } from '@/lib/panel'
 
 type Props = { user: { name: string; role: Role } | null }
 
@@ -15,8 +16,8 @@ function navFor(user: Props['user']) {
     { href: '/#diarias', label: 'Diárias' },
   ]
   if (user) links.push({ href: '/minhas-reservas', label: 'Minhas reservas' })
-  if (user && user.role !== 'cliente') links.push({ href: '/operacao', label: 'Agenda' })
-  if (user && (user.role === 'financeiro' || user.role === 'admin')) links.push({ href: '/financeiro', label: 'Financeiro' })
+  const home = user ? panelHome(user.role) : null
+  if (home) links.push({ href: home, label: 'Painel' })
   return links
 }
 

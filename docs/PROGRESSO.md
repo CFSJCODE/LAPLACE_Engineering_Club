@@ -27,7 +27,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | E-mails | **simulado** | caixa em `/demo/emails` |
 | Varredura periódica de bloqueios | não validado | `instrumentation.ts`; a varredura em si é testada |
 | Telas em 390 e 1440 px sem rolagem horizontal | verificado | `docs/evidencias/*` e medição no navegador (375 px) |
-| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 46 testes, build ok |
+| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 52 testes, build ok |
 
 ## Módulos seguintes
 
@@ -52,3 +52,13 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Pagamentos | **simulado** | sem provedor real |
 | Equipamento de referência (Dell Pro Max T2 e UltraSharp 52) | verificado | dados do monitor conferidos em dell.com (produto 210-BTHW) |
 | Envio ao GitHub | pendente | nada foi enviado |
+
+## Plataforma e painéis (14/12/2026)
+
+| Item | Situação |
+|---|---|
+| Painel interno com navegação lateral por papel (admin, recepção, financeiro) | Verificado em 1440 px e 390 px |
+| Visão geral da administração, reservas, pessoas e papéis, preços e custos, registro de ações | Verificado; permissões cobertas por teste |
+| Tabelas de preço versionadas criadas pelo painel, sem editar as anteriores | Verificado por teste |
+| Faturamento e margem com impostos, taxas, custo variável e fixo, gráfico diário | Verificado; cálculo coberto por teste unitário |
+| Fabricação e clube (próximos módulos) | Pendente |

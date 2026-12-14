@@ -8,7 +8,9 @@ import type { BookingDoc, ChargeDoc } from './model'
 import { requireStaff } from './operations'
 import { getPaymentProvider } from './payments/provider'
 import { DomainError } from '@/domain/errors'
-import { isIsoDate } from '@/domain/dates'
+import { isIsoDate, daysBetween } from '@/domain/dates'
+import { computeFinanceReport, type ReportCharge } from '@/domain/finance-report'
+import { loadFinanceParams } from './admin'
 import type { ChargeStatus, BookingStatus } from '@/domain/states'
 
 export type ChargeRow = {
@@ -164,4 +166,39 @@ export async function exportChargesCsv(user: SessionUser, from: string, to: stri
   )
   await audit({ actorId: user.id, actorRole: user.role, action: 'exportacao_financeira', entity: 'charges', data: { from, to } })
   return [header.join(';'), ...lines].join('\n')
+}
+
+/** Relatório de faturamento e margem por competência (data de uso), com os parâmetros de custo vigentes. */
+export async function financeReport(user: SessionUser, from: string, to: string) {
+  requireStaff(user, ['financeiro'])
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw new DomainError('DATA_INVALIDA', 'Período inválido.')
+  if (daysBetween(from, to) > 366) throw new DomainError('DATA_INVALIDA', 'Escolha um período de até um ano.')
+  await releaseExpiredHolds()
+  const [chargeSnap, params] = await Promise.all([
+    db().collection(C.charges).where('businessDate', '>=', from).where('businessDate', '<=', to).get(),
+    loadFinanceParams(),
+  ])
+  const all = chargeSnap.docs.map((d) => d.data() as ChargeDoc)
+  const ids = [...new Set(all.map((c) => c.bookingId))]
+  const bookings = new Map<string, BookingDoc>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const refs = ids.slice(i, i + 100).map((id) => db().collection(C.bookings).doc(id))
+    for (const s of await db().getAll(...refs)) if (s.exists) bookings.set(s.id, s.data() as BookingDoc)
+  }
+  const rows: ReportCharge[] = all.flatMap((c) => {
+    const b = bookings.get(c.bookingId)
+    if (!b) return []
+    return [{
+      amount: c.amount,
+      method: c.method,
+      purpose: c.purpose,
+      paid: c.status === 'paga' || c.status === 'estorno_pendente',
+      refunded: c.status === 'estornada',
+      sold: SOLD.includes(b.status),
+      bookingId: b.id,
+      plan: b.plan,
+      businessDate: c.businessDate,
+    }]
+  })
+  return { report: computeFinanceReport(rows, from, to, params), params }
 }

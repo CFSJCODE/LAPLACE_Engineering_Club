@@ -6,7 +6,7 @@
 
 [![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
 ![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-46%20aprovados-2EAD33?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-52%20aprovados-2EAD33?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
@@ -56,14 +56,22 @@ A **Laplace Engineering Club** é um laboratório de elétrica e eletrônica com
 
 ## Funcionalidades
 
-| Área | Capacidades |
-|---|---|
-| **Conta** | Cadastro com e-mail e senha ou com Google, verificação de e-mail, recuperação de acesso e sessão httpOnly no servidor |
-| **Reservas** | Disponibilidade por data e instrumento, bloqueio temporário, upgrade de diária pagando só a diferença, cancelamento com política aceita |
-| **Pagamentos** | Provedor simulado com webhook assinado (HMAC), idempotência por evento e conciliação de divergências |
-| **Operação** | Agenda do dia, conferência de equipamentos, entrada e saída, manutenção com aviso às reservas afetadas |
-| **Financeiro** | Totais por situação, conciliação, estornos, exportação CSV e simulador de viabilidade |
-| **Impressão 3D** | Orçamento por preparo, massa e tempo de máquina |
+A plataforma tem uma área pública e um painel interno. O painel mostra a cada papel só o que ele pode usar, e o servidor confere o papel de novo em cada página e ação.
+
+| Área | Quem usa | Capacidades |
+|---|---|---|
+| **Site e conta** | Público e clientes | Diárias, disponibilidade por data e instrumento, cadastro com e-mail e senha ou Google, verificação de e-mail e recuperação de acesso |
+| **Reservas** | Clientes | Bloqueio temporário, pagamento com Pix ou cartão, upgrade pagando só a diferença, cancelamento pela política aceita e recibo |
+| **Visão geral** | Administração | O dia do laboratório (ocupação, confirmadas, em uso, manutenção), receita e a receber do mês, próximos 7 dias e últimas ações |
+| **Reservas (admin)** | Administração | Busca por período, situação, código, cliente, e-mail ou estação |
+| **Pessoas e papéis** | Administração | Clientes e equipe, e-mail confirmado, número de reservas e troca de papel registrada (ninguém muda o próprio papel) |
+| **Preços e custos** | Administração | Tabelas de preço versionadas com data de início (reservas mantêm a tabela com que foram feitas) e parâmetros de custo do faturamento |
+| **Registro de ações** | Administração | Quem fez o quê e quando, com filtro por ação e destaque das ações sensíveis |
+| **Operação** | Recepção | Agenda do dia, conferência de equipamentos, entrada e saída, manutenção com aviso às reservas afetadas |
+| **Faturamento e margem** | Financeiro | Receita bruta, impostos, taxas por forma de pagamento, custo variável, custo fixo rateado, margem e resultado, receita por dia e por diária, com períodos prontos |
+| **Cobranças e conciliação** | Financeiro | Cobranças e eventos do provedor, conciliação, estornos e exportação CSV |
+| **Cenários** | Financeiro | Simulador de viabilidade com os custos de `docs/CUSTOS.md` |
+| **Impressão 3D** | Público | Orçamento por preparo, massa e tempo de máquina |
 
 ## Tabela de preços
 
@@ -90,9 +98,10 @@ Tabela vigente **v2 · custos reais · dez/2026**, calculada em [`docs/CUSTOS.md
 ## Arquitetura
 
 ```
-src/domain      regras puras: dinheiro em centavos, planos, preço e upgrade, datas comerciais, viabilidade, máquinas de estado
-src/server      serviços com Firestore/Auth: catálogo, reservas, pagamentos, upgrades, operação, financeiro, sessão, varredura
-src/app         páginas e Server Actions (pt-BR); /api/webhooks/pagamentos recebe eventos do provedor
+src/domain      regras puras: dinheiro em centavos, planos, preço e upgrade, datas comerciais, viabilidade, relatório financeiro, máquinas de estado
+src/server      serviços com Firestore/Auth: catálogo, reservas, pagamentos, upgrades, operação, financeiro, administração, sessão, varredura
+src/app         páginas e Server Actions (pt-BR); (painel) agrupa admin, operação e financeiro com a navegação lateral
+                /api/webhooks/pagamentos recebe eventos do provedor
 tests/unit      regras de domínio
 tests/db        integração no emulador: concorrência, ciclo de vida, isolamento, regras do Firestore
 ```
@@ -171,11 +180,11 @@ Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 ```powershell
 npm run typecheck   # TypeScript estrito
 npm run lint        # ESLint
-npm test            # 46 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm test            # 52 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
 npm run build       # build de produção
 ```
 
-Os testes de integração cobrem concorrência na reserva, ciclo de vida do pagamento, upgrades, cancelamento, isolamento entre clientes, regras do Firestore e entrada com Google.
+Os testes de integração cobrem concorrência na reserva, ciclo de vida do pagamento, upgrades, cancelamento, isolamento entre clientes, regras do Firestore, entrada com Google, permissões do painel de administração, versões de preço e o relatório de faturamento.
 
 ## Roteiro de demonstração
 
