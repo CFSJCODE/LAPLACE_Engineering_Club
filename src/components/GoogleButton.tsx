@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { initializeApp, getApps } from 'firebase/app'
-import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signOut, type UserCredential, connectAuthEmulator, type Auth } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, type UserCredential, connectAuthEmulator, type Auth } from 'firebase/auth'
 import { googleLoginAction } from '@/app/(conta)/actions'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
@@ -26,6 +26,9 @@ function clientAuth(): Auth {
   if (emu) connectAuthEmulator(auth, `http://${emu}`, { disableWarnings: true })
   return auth
 }
+
+/** O login do Google é atendido pelo próprio site (rewrite de /__/auth/ para o Firebase)? */
+const sameOriginAuth = () => typeof window !== 'undefined' && config.authDomain === window.location.host
 
 export const googleEnabled = () => Boolean(config.apiKey && config.projectId)
 
@@ -62,17 +65,42 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
 
   useEffect(() => {
     if (!googleEnabled()) return
+    if (sameOriginAuth()) {
+      // Volta do Google pela página inteira: conclui a entrada.
+      getRedirectResult(clientAuth())
+        .then((cred) => {
+          if (!cred) return
+          setPending(true)
+          return finish(cred)
+        })
+        .catch((err) => {
+          setError(errorMessage(err))
+          setPending(false)
+        })
+      return
+    }
     // Carrega já na abertura da página a ligação com o Google (o iframe do Firebase). Sem isso, o
     // clique espera essa carga antes de abrir a janela e o navegador entende a janela como pop-up.
     const a = clientAuth() as Auth & { _popupRedirectResolver?: { _initialize(auth: Auth): Promise<unknown> } }
     a.authStateReady()
       .then(() => a._popupRedirectResolver?._initialize(a))
       .catch(() => {})
+    // Roda uma vez na abertura da página.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   if (!googleEnabled()) return null
 
   async function onClick() {
     const a = clientAuth()
+    if (sameOriginAuth()) {
+      // Mesmo domínio: vai ao Google na página inteira, sem pop-up para o navegador bloquear.
+      setPending(true)
+      setError(null)
+      return void signInWithRedirect(a, provider()).catch((err) => {
+        setError(errorMessage(err))
+        setPending(false)
+      })
+    }
     // A janela precisa abrir no próprio clique, antes de qualquer espera: senão o navegador a bloqueia.
     const popup = signInWithPopup(a, provider())
     setPending(true)
