@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { initializeApp, getApps } from 'firebase/app'
-import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, type UserCredential, connectAuthEmulator, type Auth } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signOut, type UserCredential, connectAuthEmulator, type Auth } from 'firebase/auth'
 import { googleLoginAction } from '@/app/(conta)/actions'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
@@ -38,6 +38,8 @@ const provider = () => new GoogleAuthProvider().setCustomParameters({ prompt: 's
 function errorMessage(err: unknown): string | null {
   const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null
+  if (code === 'auth/popup-blocked')
+    return 'O navegador bloqueou a janela do Google. Clique no ícone de janela bloqueada na barra de endereço, escolha permitir para este site e tente de novo.'
   if (code === 'auth/account-exists-with-different-credential') return 'Este e-mail já tem conta com senha. Entre com e-mail e senha.'
   if (err instanceof Error && !code) return err.message
   console.error('Entrar com Google', err)
@@ -60,19 +62,12 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
 
   useEffect(() => {
     if (!googleEnabled()) return
-    // Prepara a ligação com o Google já na abertura da página (o clique abre a janela na hora)
-    // e conclui a entrada de quem voltou do Google pela página inteira.
-    getRedirectResult(clientAuth())
-      .then((cred) => {
-        if (!cred) return
-        setPending(true)
-        return finish(cred)
-      })
-      .catch((err) => {
-        setError(errorMessage(err))
-        setPending(false)
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Carrega já na abertura da página a ligação com o Google (o iframe do Firebase). Sem isso, o
+    // clique espera essa carga antes de abrir a janela e o navegador entende a janela como pop-up.
+    const a = clientAuth() as Auth & { _popupRedirectResolver?: { _initialize(auth: Auth): Promise<unknown> } }
+    a.authStateReady()
+      .then(() => a._popupRedirectResolver?._initialize(a))
+      .catch(() => {})
   }, [])
   if (!googleEnabled()) return null
 
@@ -85,9 +80,6 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
     try {
       await finish(await popup)
     } catch (err) {
-      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
-      // Janela bloqueada: segue pelo Google na página inteira e volta para cá.
-      if (code === 'auth/popup-blocked') return void signInWithRedirect(a, provider()).catch((e) => (setError(errorMessage(e)), setPending(false)))
       setError(errorMessage(err))
       setPending(false)
     }
