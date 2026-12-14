@@ -106,13 +106,17 @@ erDiagram
 
 Valores em centavos inteiros; datas comerciais como `AAAA-MM-DD` no fuso America/Sao_Paulo; instantes em milissegundos.
 
-## Publicação (não feita)
+## Publicação
 
-O destino combinado é a Vercel (`laplaceengineeringclub.vercel.app`) com um projeto Firebase real. Faltam, e dependem de autorização do responsável:
+No ar em **https://laplaceengineeringclub.vercel.app** (Vercel, região São Paulo `gru1`), com o projeto Firebase `laplace-engineering-club` (Firestore em `southamerica-east1`).
 
-1. `firebase login`, criar o projeto e ativar Auth (e-mail e senha) e Firestore;
-2. `firebase deploy --only firestore:rules,firestore:indexes`;
-3. variáveis na Vercel: `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, credencial do Admin SDK, `PAYMENT_WEBHOOK_SECRET`, `APP_URL`, `DEMO_MODE`;
-4. um provedor de e-mail transacional no lugar da caixa simulada, e um provedor de pagamento real no lugar do simulador.
+- **Sem chave privada.** A Vercel troca o token OIDC de cada requisição por um token curto da conta de serviço `laplace-app` (Workload Identity Federation: pool e provedor `vercel`, aceitos só para o projeto `laplaceengineeringclub`, ambiente de produção). A conta de serviço tem apenas `datastore.user` e `firebaseauth.admin`.
+- **E-mails reais pelo Firebase.** Confirmação de e-mail e redefinição de senha são enviadas pelo próprio Firebase ao dono do endereço. A caixa simulada e as contas de demonstração existem só no emulador local.
+- **Entrar com Google** ativo (o servidor confere o token do Google e abre a mesma sessão httpOnly).
+- **Pagamentos continuam simulados** (`DEMO_MODE=true`): nenhum valor é cobrado.
+- Catálogo carregado com `scripts/seed-catalogo.ts`; papéis internos definidos com `scripts/definir-papel.ts` (ambos usam o token do `gcloud` de quem roda, sem chave).
+- Variáveis de produção na Vercel: `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `PAYMENT_WEBHOOK_SECRET` (sensível), `APP_URL`, `DEMO_MODE`, `NEXT_PUBLIC_FIREBASE_*`.
+
+Para publicar de novo: `vercel deploy --prod`.
 
 Ver `docs/PROGRESSO.md` para o que está verificado, simulado e pendente.

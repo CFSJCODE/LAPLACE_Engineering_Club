@@ -4,7 +4,7 @@ import './globals.css'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { SiteFooter } from '@/components/layout/SiteFooter'
 import { currentUser } from '@/server/session'
-import { isDemoMode } from '@/server/config'
+import { isDemoMode, isLocalDemo } from '@/server/config'
 
 const space = Space_Grotesk({ subsets: ['latin'], weight: ['500', '700'], variable: '--ff-space', display: 'swap' })
 const manrope = Manrope({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--ff-manrope', display: 'swap' })
@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {isDemoMode() && (
           <div role="note" className="bg-cobre text-marinho">
             <p className="mx-auto max-w-[1200px] px-4 py-1.5 text-xs font-semibold sm:px-6">
-              Ambiente de demonstração com dados sintéticos. Pagamentos e e-mails são simulados e nenhum valor é cobrado.
+              {isLocalDemo() ? 'Ambiente de demonstração com dados sintéticos. Pagamentos e e-mails são simulados e nenhum valor é cobrado.' : 'Ambiente de demonstração: o espaço ainda não está em operação. Pagamentos são simulados e nenhum valor é cobrado.'}
             </p>
           </div>
         )}

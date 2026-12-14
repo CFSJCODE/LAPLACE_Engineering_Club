@@ -27,7 +27,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | E-mails | **simulado** | caixa em `/demo/emails` |
 | Varredura periódica de bloqueios | não validado | `instrumentation.ts`; a varredura em si é testada |
 | Telas em 390 e 1440 px sem rolagem horizontal | verificado | `docs/evidencias/*` e medição no navegador (375 px) |
-| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 43 testes, build ok |
+| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 46 testes, build ok |
 
 ## Módulos seguintes
 
@@ -39,6 +39,16 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Planos recorrentes | pendente |
 | MFA para administração (campo `mfaRequired` existe) | pendente |
 
-## Publicação
+## Publicação (14/12/2026)
 
-Pendente e dependente de autorização: projeto Firebase real, regras e índices publicados, variáveis na Vercel e provedores reais de pagamento e e-mail. Nada foi enviado ao GitHub nem publicado.
+| Item | Situação | Evidência |
+|---|---|---|
+| Site no ar em laplaceengineeringclub.vercel.app | verificado | páginas públicas com 200; disponibilidade lê o Firestore real |
+| Firestore real sem chave privada (federação Vercel → Google) | verificado | estações e preços vindos do banco na página publicada |
+| Regras fechadas ao navegador e índices compostos | verificado | publicados pela API de regras e pelo gcloud |
+| Contas de demonstração e caixa simulada fora do site público | verificado | `/demo/emails` responde 404; entrada sem o cartão de contas |
+| E-mails de confirmação e redefinição pelo Firebase | não validado | depende da primeira conta real |
+| Entrar com Google | verificado no emulador / não validado no site | `tests/db/google.test.ts`; falta a primeira entrada real |
+| Pagamentos | **simulado** | sem provedor real |
+| Equipamento de referência (Dell Pro Max T2 e UltraSharp 52) | verificado | dados do monitor conferidos em dell.com (produto 210-BTHW) |
+| Envio ao GitHub | pendente | nada foi enviado |
