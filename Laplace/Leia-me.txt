@@ -1,0 +1,65 @@
+LAPLACE ENGINEERING CLUB
+A engenharia se encontra na bancada.
+
+Guia de uso   /   01   /   Dezembro de 2026
+Concepção de Cláudio Francisco Dos Santos Júnior
+
+01   Assinatura
+
+Na primeira menção, use Laplace Engineering Club. Nas seguintes, use Laplace ou o clube. Use a frase “Laboratório de engenharia por diária” quando precisar explicar o serviço rapidamente. A assinatura “A engenharia se encontra na bancada.” é a frase institucional.
+
+O monograma combina três traços em L, com a geometria de um esquadro e de uma trilha de circuito impresso. O motivo de linhas da capa é uma interpretação gráfica de um sinal. O nome faz alusão à transformada de Laplace.
+
+02   Arquivos e aplicações
+
+Os arquivos SVG têm letras convertidas em curvas. Podem ser ampliados sem instalar as fontes. Os arquivos PNG têm fundo transparente. A versão branca deve ser vista sobre fundo escuro.
+
+• Principal — fundos claros, propostas e documentos.
+• Inversa — fundos marinho ou escuros, fachada e apresentações.
+• Marinho ou Branca — aplicações monocromáticas.
+• Símbolo — avatares, ícones e identificação de equipamento.
+• Cartão de membro e placa de bancada — modelos editáveis em SVG. Os dados variáveis usam texto vivo. Instale as fontes abaixo para preservar as proporções.
+• Capa de portfólio — PNG de 1600 × 900 px com o nome do autor.
+• Telas — estudos em PNG para apresentação do projeto. Os dados são fictícios.
+• laplace.css — variáveis de cor e tipografia para o projeto web. As fontes devem ser carregadas pelo site.
+
+03   Proporção
+
+Mantenha ao redor da marca uma área livre de pelo menos um quarto da altura do monograma. Para uso digital, adote 190 px como largura mínima inicial da assinatura completa. Abaixo disso, prefira o símbolo com pelo menos 24 px. Confira a legibilidade no material definitivo. Preserve a proporção, os espaços internos e o alinhamento. Evite sombras, contornos ou deformação.
+
+04   Paleta
+
+Marinho      #0A1B2C    Fundo institucional e texto principal
+Cobre        #D8A171    Marca em fundo escuro e botões com texto marinho
+Cobre escuro #965427    Marca e destaques sobre marfim e branco
+Marfim       #F6F4EF    Superfície editorial
+Petróleo     #195966    Links e estados de interface em fundo claro
+Turquesa     #90DAD3    Detalhes no marinho
+Ardósia      #4B6272    Texto de apoio em fundo claro
+
+Use cor e uma palavra para indicar a situação da reserva. Uma pessoa deve poder identificar “Em uso”, “Confirmada” ou “Manutenção” mesmo sem distinguir as cores.
+
+05   Tipografia
+
+Space Grotesk Bold — títulos
+https://fonts.google.com/specimen/Space+Grotesk
+
+Manrope Medium e Bold — textos e interface
+https://fonts.google.com/specimen/Manrope
+
+IBM Plex Mono Medium — identificação, números e horários
+https://fonts.google.com/specimen/IBM+Plex+Mono
+
+06   Linguagem
+
+Use frases curtas com ação, recurso e preço. A marca fala com engenheiros, técnicos, estudantes e empresas.
+
+“Selecione uma data para ver os osciloscópios disponíveis.”
+“Instrumentação disponível por mais R$ 50 hoje.”
+“Seu orçamento está pronto. Confira o material e o prazo antes de aprovar.”
+“O microscópio está em manutenção. Ver outras datas.”
+
+07   Uso do conceito
+
+Estudo de portfólio. As telas são demonstrações visuais. As imagens do ambiente e da papelaria são conceituais, geradas por IA. Antes do lançamento, pesquisar o nome no INPI e verificar domínio e perfis. Há uso de Laplace por empresa brasileira de perícias elétricas.
+

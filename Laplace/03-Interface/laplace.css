@@ -1,0 +1,15 @@
+/* Laplace Engineering Club - variáveis para a interface */
+:root {
+  --laplace-marinho: #0A1B2C;
+  --laplace-cobre: #D8A171;
+  --laplace-cobre-escuro: #965427;
+  --laplace-marfim: #F6F4EF;
+  --laplace-petroleo: #195966;
+  --laplace-turquesa: #90DAD3;
+  --laplace-ardosia: #4B6272;
+  --laplace-divisoria: #D4DFE1;
+  --laplace-branco: #FFFFFF;
+  --laplace-titulo: 'Space Grotesk', Arial, sans-serif;
+  --laplace-corpo: Manrope, Arial, sans-serif;
+  --laplace-dado: 'IBM Plex Mono', Consolas, monospace;
+}

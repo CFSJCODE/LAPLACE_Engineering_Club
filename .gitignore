@@ -1,0 +1,23 @@
+# dependências e build
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# banco local do projeto (cluster PostgreSQL de demonstração)
+.data/
+
+# segredos
+.env
+.env.local
+.env.*.local
+
+# testes
+test-results/
+playwright-report/
+evidencias/tmp/
+
+# sistema
+.DS_Store
+Thumbs.db
