@@ -1,6 +1,6 @@
 import 'server-only'
 import { z } from 'zod'
-import { adminAuth, db, usingEmulator } from '../firebase'
+import { adminAuth, db, usingEmulator, projectId, serverAccessToken } from '../firebase'
 import { C, audit } from '../store'
 import type { Role } from '../roles'
 import { DomainError } from '@/domain/errors'
@@ -10,8 +10,9 @@ import { sendMail } from '../mail'
 
 // Identidade pelo Firebase Auth. O navegador nunca recebe o token do Firebase: o servidor
 // confere a senha, troca o token por um cookie de sessão httpOnly e lê o papel do perfil no Firestore.
-// Os links de verificação e de redefinição são do próprio app (token aleatório, guardado só como hash),
-// para que a caixa de e-mails simulada da demonstração mostre exatamente o que o cliente receberia.
+// E-mails de verificação e de redefinição:
+// - no emulador, links do próprio app (token aleatório guardado só como hash) na caixa simulada /demo/emails;
+// - no projeto real, o próprio Firebase envia a mensagem ao dono do endereço. Nenhum link aparece no site.
 
 export type { Role }
 export const SESSION_DAYS = 5
@@ -72,6 +73,27 @@ async function consumeToken(token: string, kind: TokenKind): Promise<string | nu
   })
 }
 
+/** No projeto real, pede ao Firebase que envie o e-mail (verificação ou redefinição) direto ao endereço. */
+async function firebaseEmail(requestType: 'VERIFY_EMAIL' | 'PASSWORD_RESET', email: string, continuePath: string) {
+  const { token } = await serverAccessToken()
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${projectId()}/accounts:sendOobCode`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ requestType, email, continueUrl: `${appUrl()}${continuePath}` }),
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+    const msg = j.error?.message ?? ''
+    // Endereço inexistente na redefinição: responde igual, para não revelar contas.
+    if (/EMAIL_NOT_FOUND/.test(msg)) return
+    if (/TOO_MANY_ATTEMPTS|RESET_PASSWORD_EXCEED_LIMIT|QUOTA_EXCEEDED/.test(msg)) {
+      throw new DomainError('LIMITE_DE_TENTATIVAS', 'Muitos pedidos de e-mail para este endereço. Tente de novo mais tarde.')
+    }
+    throw new Error(`Falha ao pedir o envio do e-mail (${res.status}).`)
+  }
+}
+
 const authCode = (err: unknown) => (typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : '')
 
 export async function registerUser(input: z.input<typeof registerSchema>, next?: string | null) {
@@ -87,6 +109,11 @@ export async function registerUser(input: z.input<typeof registerSchema>, next?:
   }
   const profile: UserProfile = { email: data.email, fullName: data.fullName, role: 'cliente', emailVerified: false, mfaRequired: false, createdAt: Date.now() }
   await db().collection(C.users).doc(uid).set(profile)
+  if (!usingEmulator()) {
+    await firebaseEmail('VERIFY_EMAIL', data.email, `/entrar?next=${encodeURIComponent(safeNext(next))}`)
+    await audit({ actorId: uid, actorRole: 'cliente', action: 'conta_criada', entity: 'users', entityId: uid })
+    return { userId: uid }
+  }
   const token = await issueToken(uid, 'verificar_email', VERIFY_HOURS * 60)
   await sendMail({
     to: data.email,
@@ -101,6 +128,7 @@ export async function registerUser(input: z.input<typeof registerSchema>, next?:
 export async function resendVerification(userId: string, next?: string | null) {
   const u = (await db().collection(C.users).doc(userId).get()).data() as UserProfile | undefined
   if (!u || u.emailVerified) return
+  if (!usingEmulator()) return firebaseEmail('VERIFY_EMAIL', u.email, `/entrar?next=${encodeURIComponent(safeNext(next))}`)
   const token = await issueToken(userId, 'verificar_email', VERIFY_HOURS * 60)
   await sendMail({
     to: u.email,
@@ -166,6 +194,46 @@ export async function login(emailRaw: string, password: string) {
   return { token: cookie }
 }
 
+/**
+ * Entrada com Google. O navegador faz o login no Firebase e entrega só o ID token, uma vez;
+ * o servidor confere o token (assinatura, revogação, provedor e idade), cria o perfil na primeira vez
+ * e troca o token pelo mesmo cookie de sessão httpOnly da entrada por senha.
+ */
+export async function loginWithGoogle(idToken: string) {
+  if (!idToken || idToken.length > 4096) throw new DomainError('NAO_AUTENTICADO', 'Não foi possível entrar com o Google. Tente de novo.')
+  let decoded
+  try {
+    decoded = await adminAuth().verifyIdToken(idToken, true)
+  } catch {
+    throw new DomainError('NAO_AUTENTICADO', 'Não foi possível entrar com o Google. Tente de novo.')
+  }
+  if (decoded.firebase.sign_in_provider !== 'google.com' || !decoded.email) {
+    throw new DomainError('NAO_AUTENTICADO', 'Use a conta Google para esta entrada.')
+  }
+  // Token recém-emitido: um token antigo copiado não vira sessão nova.
+  if (Date.now() / 1000 - decoded.auth_time > 5 * 60) throw new DomainError('NAO_AUTENTICADO', 'A entrada com o Google expirou. Tente de novo.')
+  const email = decoded.email.toLowerCase()
+  const ref = db().collection(C.users).doc(decoded.uid)
+  const existing = (await ref.get()).data() as UserProfile | undefined
+  if (!existing) {
+    const profile: UserProfile = {
+      email,
+      fullName: (decoded.name as string | undefined)?.trim() || email.split('@')[0]!,
+      role: 'cliente',
+      emailVerified: decoded.email_verified === true,
+      mfaRequired: false,
+      createdAt: Date.now(),
+    }
+    await ref.set(profile)
+    await audit({ actorId: decoded.uid, actorRole: 'cliente', action: 'conta_criada', entity: 'users', entityId: decoded.uid, data: { provedor: 'google' } })
+  } else if (!existing.emailVerified && decoded.email_verified === true) {
+    await ref.update({ emailVerified: true })
+  }
+  const cookie = await adminAuth().createSessionCookie(idToken, { expiresIn: SESSION_DAYS * 24 * 3600 * 1000 })
+  await audit({ actorId: decoded.uid, actorRole: existing?.role ?? 'cliente', action: 'entrada', entity: 'sessions', data: { provedor: 'google' } })
+  return { token: cookie }
+}
+
 /** Valida o cookie (inclusive revogação) e lê o papel no perfil: o papel nunca vem do navegador. */
 export async function sessionUser(cookie: string | undefined | null): Promise<SessionUser | null> {
   if (!cookie) return null
@@ -173,7 +241,13 @@ export async function sessionUser(cookie: string | undefined | null): Promise<Se
     const decoded = await adminAuth().verifySessionCookie(cookie, true)
     const p = (await db().collection(C.users).doc(decoded.uid).get()).data() as UserProfile | undefined
     if (!p) return null
-    return { id: decoded.uid, email: p.email, fullName: p.fullName, role: p.role, emailVerified: p.emailVerified, mfaRequired: p.mfaRequired }
+    let emailVerified = p.emailVerified
+    if (!emailVerified && !usingEmulator()) {
+      // A confirmação acontece na página do Firebase: o perfil acompanha o estado da conta.
+      emailVerified = (await adminAuth().getUser(decoded.uid)).emailVerified
+      if (emailVerified) await db().collection(C.users).doc(decoded.uid).update({ emailVerified: true })
+    }
+    return { id: decoded.uid, email: p.email, fullName: p.fullName, role: p.role, emailVerified, mfaRequired: p.mfaRequired }
   } catch {
     return null
   }
@@ -198,6 +272,11 @@ export async function requestPasswordReset(emailRaw: string) {
   const doc = snap.docs[0]
   if (!doc) return
   const u = doc.data() as UserProfile
+  if (!usingEmulator()) {
+    await firebaseEmail('PASSWORD_RESET', email.data, '/entrar')
+    await audit({ actorId: doc.id, actorRole: 'cliente', action: 'recuperacao_solicitada', entity: 'users', entityId: doc.id })
+    return
+  }
   const token = await issueToken(doc.id, 'redefinir_senha', RESET_MINUTES)
   await sendMail({
     to: email.data,

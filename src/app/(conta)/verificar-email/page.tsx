@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { currentUser } from '@/server/session'
 import { safeNext } from '@/server/auth/service'
-import { isDemoMode } from '@/server/config'
+import { isLocalDemo } from '@/server/config'
 
 export const metadata: Metadata = { title: 'Confirmar e-mail' }
 
@@ -41,11 +41,11 @@ export default async function VerificarEmailPage({ searchParams }: Props) {
       title={sp.enviado ? 'Conta criada' : 'Confirmar e-mail'}
       description={
         <>
-          Enviamos um link de confirmação{user ? <> para <strong>{user.email}</strong></> : null}. O link vale por 24 horas.
+          Enviamos um link de confirmação{user ? <> para <strong>{user.email}</strong></> : null}.{isLocalDemo() ? ' O link vale por 24 horas.' : ' Se não encontrar, confira a caixa de spam.'}
         </>
       }
     >
-      {isDemoMode() && (
+      {isLocalDemo() && (
         <Alert tone="info" title="Nenhum e-mail sai desta máquina">
           <p>
             Abra a{' '}
@@ -55,6 +55,11 @@ export default async function VerificarEmailPage({ searchParams }: Props) {
             para usar o link.
           </p>
         </Alert>
+      )}
+      {!isLocalDemo() && user && (
+        <Button asChild size="lg">
+          <Link href={`/verificar-email?next=${encodeURIComponent(next)}`}>Já confirmei</Link>
+        </Button>
       )}
       {user ? (
         <ResendForm next={next} />

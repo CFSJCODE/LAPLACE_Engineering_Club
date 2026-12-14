@@ -21,10 +21,14 @@
     "emulators": "firebase emulators:start --only auth,firestore --project demo-laplace"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "@opentelemetry/api": "^1.10.0",
+    "@vercel/oidc": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
+    "google-auth-library": "^11.4.0",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "radix-ui": "^1.8.4",

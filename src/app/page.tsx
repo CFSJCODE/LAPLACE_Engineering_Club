@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { WorkstationSpec } from '@/components/WorkstationSpec'
 import Image from 'next/image'
 import { ArrowDownRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -87,6 +88,9 @@ export default async function HomePage() {
             Começou em Projeto por {formatBRL(p.projeto, { whole: true })}, precisou soldar: Bancada por mais {formatBRL(up1, { whole: true })}.
             Precisou medir: Instrumentação por mais {formatBRL(up2, { whole: true })}. No fim do dia, {formatBRL(p.projeto + up1 + up2, { whole: true })}, o mesmo preço de quem reservou Instrumentação desde cedo.
           </p>
+        </div>
+        <div className="mt-4">
+          <WorkstationSpec />
         </div>
       </section>
 

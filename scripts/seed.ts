@@ -7,6 +7,7 @@ import { initializeApp, getApps, deleteApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
 import { businessToday, upcomingBookableDates, addDays } from '../src/domain/dates'
+import { RESOURCES, writeCatalog, PRICE_VERSION_ID as pvId, POLICY as policyBase } from './catalog-data'
 
 const root = path.resolve(import.meta.dirname, '..')
 if (existsSync(path.join(root, '.env.local'))) process.loadEnvFile(path.join(root, '.env.local'))
@@ -20,21 +21,6 @@ export const DEMO_USERS = [
   { key: 'financeiro', email: 'financeiro@demo.laplace.test', name: 'Financeiro (demo)', role: 'financeiro' },
   { key: 'admin', email: 'admin@demo.laplace.test', name: 'Administração (demo)', role: 'admin' },
 ] as const
-
-const SOFTWARE = ['KiCad', 'FreeCAD', 'LTspice', 'Python', 'Arduino IDE']
-const STATION_DESC = 'Workstation, monitor 27", bancada antiestática, ferro de solda, fonte e multímetro.'
-
-const RESOURCES = [
-  { code: 'BC-01', type: 'estacao', name: 'Bancada 01', description: STATION_DESC, maxTier: 3, restrictions: '' },
-  { code: 'BC-02', type: 'estacao', name: 'Bancada 02', description: STATION_DESC, maxTier: 3, restrictions: '' },
-  { code: 'BC-03', type: 'estacao', name: 'Bancada 03', description: STATION_DESC.replace('27"', '24"'), maxTier: 3, restrictions: 'Sem exaustão dedicada: solda com fluxo sem chumbo apenas.' },
-  { code: 'PC-01', type: 'estacao', name: 'Projeto 01', description: 'Workstation e monitor 27" para modelagem e simulação. Sem bancada.', maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
-  { code: 'PC-02', type: 'estacao', name: 'Projeto 02', description: 'Workstation e monitor 24" para modelagem e simulação. Sem bancada.', maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
-  { code: 'OSC-01', type: 'osciloscopio', name: 'Osciloscópio 01', description: 'Osciloscópio digital de 4 canais (único da unidade, compartilhado entre as bancadas).', maxTier: null, restrictions: 'Uso exclusivo por diária.' },
-  { code: 'MIC-01', type: 'microscopio', name: 'Microscópio 01', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
-  { code: 'MIC-02', type: 'microscopio', name: 'Microscópio 02', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
-] as const
-const TYPE_NAME: Record<string, string> = { estacao: 'Estação', osciloscopio: 'Osciloscópio', microscopio: 'Microscópio' }
 
 function assertEmulator() {
   const fs = process.env.FIRESTORE_EMULATOR_HOST
@@ -52,6 +38,7 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
   const log = (m: string) => !opts.quiet && console.log(m)
   const now = opts.now ?? new Date()
   const t = now.getTime()
+  const catalogFrom = t - 86_400_000
 
   // Zera o emulador (endpoints exclusivos do emulador; não existem em produção).
   await fetch(`http://${hosts.fs}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' })
@@ -62,32 +49,9 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
   const auth = getAuth(app)
   const batch = db.batch()
 
-  batch.set(db.doc('settings/business'), { timezone: 'America/Sao_Paulo', opensAt: '09:00', closesAt: '18:00', openWeekdays: [1, 2, 3, 4, 5], horizonDays: 60, holdMinutes: Number(process.env.HOLD_MINUTES ?? 10) })
+  writeCatalog(db, batch, catalogFrom)
   batch.set(db.doc('counters/bookings'), { next: 1001 })
-  const plans = [
-    { code: 'projeto', name: 'Projeto', tier: 1, purpose: 'Planejar e modelar', includes: ['Workstation', 'Monitor', 'Área de projeto', 'Programas autorizados da estação'], requirements: [] },
-    { code: 'bancada', name: 'Bancada', tier: 2, purpose: 'Montar e testar', includes: ['Tudo de Projeto', 'Ferro de solda com suporte', 'Ferramentas manuais', 'Fonte de bancada', 'Multímetro'], requirements: [] },
-    { code: 'instrumentacao', name: 'Instrumentação', tier: 3, purpose: 'Medir e inspecionar', includes: ['Tudo de Bancada', 'Osciloscópio reservado', 'Microscópio reservado'], requirements: [{ type: 'osciloscopio', quantity: 1 }, { type: 'microscopio', quantity: 1 }] },
-  ]
-  for (const p of plans) batch.set(db.doc(`plans/${p.code}`), p)
-  for (const r of RESOURCES) {
-    batch.set(db.doc(`resources/${r.code}`), {
-      ...r,
-      typeName: TYPE_NAME[r.type],
-      isStation: r.type === 'estacao',
-      software: r.type === 'estacao' ? SOFTWARE : [],
-      active: true,
-    })
-  }
-  const pvId = 'v1-2026-12'
-  batch.set(db.doc(`priceVersions/${pvId}`), { label: 'Hipóteses v1 · dez/2026', validFrom: t - 86_400_000, note: 'Valores de teste da proposta. Editáveis.', prices: { projeto: 6900, bancada: 10900, instrumentacao: 15900 } })
-  const policy = {
-    version: 'v1-demo',
-    summary: 'Política de demonstração: cancelando até 24 horas antes da abertura do dia, o valor é estornado integralmente. Depois disso, a diária não é reembolsada. Bloqueios não pagos podem ser cancelados a qualquer momento, sem custo.',
-    fullRefundHoursBefore: 24,
-    validFrom: t - 86_400_000,
-  }
-  batch.set(db.doc('policies/v1-demo'), policy)
+  const policy = policyBase
 
   const today = businessToday(now)
   const open = upcomingBookableDates(now, 10)

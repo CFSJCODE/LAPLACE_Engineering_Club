@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import {
   login,
+  loginWithGoogle,
   logout,
   registerUser,
   requestPasswordReset,
@@ -30,6 +31,18 @@ export async function loginAction(_prev: ActionState, form: FormData): Promise<A
   redirect(next)
 }
 
+/** Recebe o ID token do Google uma única vez e abre a sessão do servidor. */
+export async function googleLoginAction(idToken: string, nextRaw: string): Promise<{ ok: false; message: string } | { ok: true; next: string }> {
+  try {
+    const { token } = await loginWithGoogle(idToken)
+    await setSessionCookie(token)
+  } catch (err) {
+    const e = toActionError(err)
+    return { ok: false, message: e.message ?? 'Não foi possível entrar com o Google.' }
+  }
+  return { ok: true, next: safeNext(nextRaw) }
+}
+
 export async function registerAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const next = safeNext(str(form, 'next'))
   try {
@@ -55,7 +68,7 @@ export async function forgotAction(_prev: ActionState, form: FormData): Promise<
     return toActionError(err)
   }
   // Mesma resposta exista ou não a conta.
-  return { ok: true, message: 'Se houver uma conta com esse e-mail, enviamos um link válido por 30 minutos.' }
+  return { ok: true, message: 'Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.' }
 }
 
 export async function resetAction(_prev: ActionState, form: FormData): Promise<ActionState> {

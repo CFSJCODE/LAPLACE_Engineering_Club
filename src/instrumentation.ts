@@ -3,6 +3,8 @@
 // pode ser agendada por Vercel Schedules; a disponibilidade já ignora travas vencidas de todo modo.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+  // Na Vercel não há processo contínuo e as credenciais vêm de cada requisição: a varredura roda nas leituras.
+  if (process.env.VERCEL) return
   const g = globalThis as typeof globalThis & { __laplaceSweeper?: NodeJS.Timeout }
   if (g.__laplaceSweeper) return
   const { releaseExpiredHolds } = await import('./server/sweeper')

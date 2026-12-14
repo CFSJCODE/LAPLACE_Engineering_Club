@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { isDemoMode } from '@/server/config'
+import { isLocalDemo } from '@/server/config'
 import { listDemoMailbox } from '@/server/mail'
 
 export const metadata: Metadata = { title: 'Caixa de saída simulada', robots: { index: false } }
@@ -16,7 +16,7 @@ type Props = { searchParams: Promise<{ para?: string }> }
 const dt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
 export default async function DemoEmailsPage({ searchParams }: Props) {
-  if (!isDemoMode()) notFound()
+  if (!isLocalDemo()) notFound()
   const { para } = await searchParams
   const mails = await listDemoMailbox(para)
   return (

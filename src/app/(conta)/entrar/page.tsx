@@ -3,11 +3,12 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { LoginForm } from './LoginForm'
 import { AuthCard } from '@/components/layout/AuthCard'
+import { GoogleButton } from '@/components/GoogleButton'
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { currentUser } from '@/server/session'
 import { safeNext } from '@/server/auth/service'
-import { isDemoMode } from '@/server/config'
+import { isLocalDemo } from '@/server/config'
 
 export const metadata: Metadata = { title: 'Entrar' }
 
@@ -36,7 +37,7 @@ export default async function EntrarPage({ searchParams }: Props) {
         </>
       }
       aside={
-        isDemoMode() ? (
+        isLocalDemo() ? (
           <Card blur className="gap-3">
             <h2 className="text-lg">Contas de demonstração</h2>
             <p className="text-sm text-ink-muted">
@@ -65,6 +66,7 @@ export default async function EntrarPage({ searchParams }: Props) {
         </Alert>
       )}
       <LoginForm next={next} />
+      <GoogleButton next={next} />
     </AuthCard>
   )
 }

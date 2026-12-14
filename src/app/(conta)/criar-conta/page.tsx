@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { RegisterForm } from './RegisterForm'
 import { AuthCard } from '@/components/layout/AuthCard'
+import { GoogleButton } from '@/components/GoogleButton'
 import { currentUser } from '@/server/session'
 import { safeNext } from '@/server/auth/service'
 
@@ -26,6 +27,7 @@ export default async function CriarContaPage({ searchParams }: Props) {
       }
     >
       <RegisterForm next={next} />
+      <GoogleButton next={next} label="Criar conta com Google" />
     </AuthCard>
   )
 }

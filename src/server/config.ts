@@ -1,9 +1,11 @@
 import 'server-only'
 import { DEFAULT_CALENDAR, type BusinessCalendar } from '@/domain/dates'
-import { db } from './firebase'
+import { db, usingEmulator } from './firebase'
 import { C } from './store'
 
 export const isDemoMode = () => process.env.DEMO_MODE === 'true'
+/** Caixa de e-mails simulada e contas de demonstração: só no emulador local, nunca num site público. */
+export const isLocalDemo = () => isDemoMode() && usingEmulator()
 export const appUrl = () => process.env.APP_URL ?? 'http://localhost:3100'
 
 export type Settings = BusinessCalendar & { holdMinutes: number }

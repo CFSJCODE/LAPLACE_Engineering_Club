@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/input'
+import { WorkstationSpec } from '@/components/WorkstationSpec'
+import { WORKSTATION_REFERENCIA, MONITOR_REFERENCIA } from '@/domain/workstation'
 import { loadCatalog, alternativeDates, type PlanAvailability, type StationAvailability } from '@/server/catalog'
 import { loadSettings, nowMs } from '@/server/config'
 import { upcomingBookableDates, formatBusinessDate, formatHours, isIsoDate } from '@/domain/dates'
@@ -126,6 +128,14 @@ export default async function DisponibilidadePage({ searchParams }: Props) {
               ))}
             </ul>
           )}
+          <details className="group rounded-2xl border border-ink-line">
+            <summary className="cursor-pointer list-none rounded-2xl p-4 font-semibold focus-visible:outline-2 focus-visible:outline-turquesa">
+              Equipamento de referência <span className="font-normal text-ink-muted">({WORKSTATION_REFERENCIA.modelo} e {MONITOR_REFERENCIA.modelo})</span>
+            </summary>
+            <div className="px-4 pb-4">
+              <WorkstationSpec framed={false} />
+            </div>
+          </details>
         </section>
       )}
     </PageShell>
