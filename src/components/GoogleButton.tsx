@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { initializeApp, getApps } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, connectAuthEmulator, type Auth } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, type UserCredential, connectAuthEmulator, type Auth } from 'firebase/auth'
 import { googleLoginAction } from '@/app/(conta)/actions'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
@@ -18,7 +18,9 @@ let auth: Auth | null = null
 function clientAuth(): Auth {
   if (auth) return auth
   const app = getApps()[0] ?? initializeApp(config)
-  auth = getAuth(app)
+  // Sessão só em memória (o site guarda a própria sessão no servidor). O resolvedor da janela é
+  // preparado já na abertura da página: assim o clique abre a janela do Google na hora, sem bloqueio.
+  auth = initializeAuth(app, { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver })
   auth.languageCode = 'pt-BR'
   const emu = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR
   if (emu) connectAuthEmulator(auth, `http://${emu}`, { disableWarnings: true })
@@ -31,28 +33,60 @@ export const googleEnabled = () => Boolean(config.apiKey && config.projectId)
  * Entrar com Google: o login acontece na janela do Google, o servidor recebe o token uma vez e
  * abre a sessão própria do site. A sessão do Firebase no navegador é encerrada logo em seguida.
  */
+const provider = () => new GoogleAuthProvider().setCustomParameters({ prompt: 'select_account' })
+
+function errorMessage(err: unknown): string | null {
+  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null
+  if (code === 'auth/account-exists-with-different-credential') return 'Este e-mail já tem conta com senha. Entre com e-mail e senha.'
+  if (err instanceof Error && !code) return err.message
+  return 'Não foi possível entrar com o Google. Tente de novo.'
+}
+
 export function GoogleButton({ next, label = 'Entrar com Google' }: { next: string; label?: string }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Entrega o token do Google ao servidor, que abre a sessão do site.
+  async function finish(cred: UserCredential) {
+    const a = clientAuth()
+    const r = await googleLoginAction(await cred.user.getIdToken(), next)
+    await signOut(a)
+    if (!r.ok) throw new Error(r.message)
+    window.location.assign(r.next)
+  }
+
+  useEffect(() => {
+    if (!googleEnabled()) return
+    // Prepara a ligação com o Google já na abertura da página (o clique abre a janela na hora)
+    // e conclui a entrada de quem voltou do Google pela página inteira.
+    getRedirectResult(clientAuth())
+      .then((cred) => {
+        if (!cred) return
+        setPending(true)
+        return finish(cred)
+      })
+      .catch((err) => {
+        setError(errorMessage(err))
+        setPending(false)
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   if (!googleEnabled()) return null
 
   async function onClick() {
+    const a = clientAuth()
+    // A janela precisa abrir no próprio clique, antes de qualquer espera: senão o navegador a bloqueia.
+    const popup = signInWithPopup(a, provider())
     setPending(true)
     setError(null)
-    const a = clientAuth()
     try {
-      const cred = await signInWithPopup(a, new GoogleAuthProvider())
-      const token = await cred.user.getIdToken()
-      const r = await googleLoginAction(token, next)
-      await signOut(a)
-      if (!r.ok) throw new Error(r.message)
-      window.location.assign(r.next)
+      await finish(await popup)
     } catch (err) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') setError(null)
-      else if (code === 'auth/popup-blocked') setError('O navegador bloqueou a janela do Google. Permita janelas para este site e tente de novo.')
-      else if (code === 'auth/account-exists-with-different-credential') setError('Este e-mail já tem conta com senha. Entre com e-mail e senha.')
-      else setError(err instanceof Error && !code ? err.message : 'Não foi possível entrar com o Google. Tente de novo.')
+      // Janela bloqueada: segue pelo Google na página inteira e volta para cá.
+      if (code === 'auth/popup-blocked') return void signInWithRedirect(a, provider()).catch((e) => (setError(errorMessage(e)), setPending(false)))
+      setError(errorMessage(err))
       setPending(false)
     }
   }
@@ -71,7 +105,7 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
       )}
       <Button type="button" variant="outline" size="lg" onClick={onClick} disabled={pending} aria-busy={pending}>
         <GoogleMark />
-        {pending ? 'Abrindo o Google…' : label}
+        {pending ? 'Entrando com o Google…' : label}
       </Button>
     </div>
   )
