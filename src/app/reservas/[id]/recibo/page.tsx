@@ -32,7 +32,7 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
     <PageShell width="narrow" title="Recibo" lead={`Reserva ${b.code}`}>
       <Card className="gap-4 print:shadow-none">
         {isDemoMode() && (
-          <p className="rounded-md bg-cobre/15 p-2 text-center text-xs font-bold text-cobre-escuro">
+          <p className="rounded-md bg-cobre/15 p-2 text-center text-xs font-bold text-cobre">
             Documento de demonstração. Nenhum valor foi cobrado e ele não tem validade fiscal.
           </p>
         )}
@@ -46,13 +46,13 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
         <table className="w-full text-sm">
           <caption className="sr-only">Pagamentos</caption>
           <thead>
-            <tr className="border-b border-divisoria text-left text-muted-foreground">
+            <tr className="border-b border-ink-line text-left text-muted-foreground">
               <th className="py-2 font-semibold">Item</th><th className="py-2 font-semibold">Pago em</th><th className="py-2 text-right font-semibold">Valor</th>
             </tr>
           </thead>
           <tbody>
             {paid.map((c) => (
-              <tr key={c.id} className="border-b border-divisoria">
+              <tr key={c.id} className="border-b border-ink-line">
                 <td className="py-2">{c.purpose === 'upgrade' ? 'Upgrade' : 'Diária'} ({c.method === 'pix' ? 'Pix' : 'Cartão'}) <span className="text-xs text-muted-foreground">{CHARGE_LABEL[c.status]}</span></td>
                 <td className="py-2">{at(c.paidAt!)}</td>
                 <td className="py-2 text-right font-mono">{formatBRL(c.amount)}</td>

@@ -116,9 +116,9 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-hidden>
-        <span className="h-px flex-1 bg-divisoria" />
+        <span className="h-px flex-1 bg-ink-line" />
         ou
-        <span className="h-px flex-1 bg-divisoria" />
+        <span className="h-px flex-1 bg-ink-line" />
       </div>
       {error && (
         <Alert tone="danger">

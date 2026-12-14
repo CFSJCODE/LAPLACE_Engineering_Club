@@ -141,7 +141,7 @@ export default async function FinanceiroPage({ searchParams }: Props) {
                   </thead>
                   <tbody>
                     {data.charges.map((c) => (
-                      <tr key={c.id} className="border-t border-divisoria align-top">
+                      <tr key={c.id} className="border-t border-ink-line align-top">
                         <td className="p-3"><span className="font-mono">{c.bookingCode}</span><br /><span className="text-xs text-muted-foreground">{BOOKING_LABEL[c.bookingStatus]}</span></td>
                         <td className="p-3">{c.businessDate.split('-').reverse().join('/')}</td>
                         <td className="p-3">{c.customerName}</td>

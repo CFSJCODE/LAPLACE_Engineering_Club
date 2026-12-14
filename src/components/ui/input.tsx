@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const fieldBase =
-  'w-full min-w-0 rounded-md border border-input bg-white px-3.5 text-[0.95rem] text-card-foreground shadow-xs transition-[border-color,box-shadow] duration-150 ease-laplace placeholder:text-ardosia/80 focus-visible:border-petroleo focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-petroleo/30 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20'
+  'w-full min-w-0 rounded-md border border-input bg-marinho [color-scheme:dark] px-3.5 text-[0.95rem] text-card-foreground shadow-xs transition-[border-color,box-shadow] duration-150 ease-laplace placeholder:text-ardosia-clara/70 focus-visible:border-turquesa focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-turquesa/30 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20'
 
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return <input type={type} data-slot="input" className={cn(fieldBase, 'h-11', className)} {...props} />

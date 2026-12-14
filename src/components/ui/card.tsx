@@ -1,14 +1,14 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
-/** Superfície de leitura (marfim). Com `blur`, vira o cartão flutuante de vidro sobre o marinho. */
+/** Superfície de leitura (marinho elevado, borda discreta). Com `blur`, vira o cartão flutuante de vidro sobre o marinho. */
 function Card({ className, blur = false, ...props }: React.ComponentProps<'div'> & { blur?: boolean }) {
   return (
     <div
       data-slot="card"
       className={cn(
         'flex flex-col gap-5 rounded-xl p-6',
-        blur ? 'glass shadow-[0_20px_48px_-24px_rgba(0,0,0,0.6)]' : 'border bg-card text-card-foreground shadow-sm',
+        blur ? 'glass shadow-[0_20px_48px_-24px_rgba(0,0,0,0.6)]' : 'border border-ink-line bg-card text-card-foreground shadow-[0_12px_32px_-20px_rgba(0,0,0,0.7)]',
         className,
       )}
       {...props}

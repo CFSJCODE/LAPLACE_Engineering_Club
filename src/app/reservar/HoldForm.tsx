@@ -17,7 +17,7 @@ export function HoldForm({ station, date, plan, requestKey, policy, holdMinutes 
       <input type="hidden" name="chave" value={requestKey} />
       <div className="flex flex-col gap-2">
         <label className="flex items-start gap-3 text-sm">
-          <input id="politica" type="checkbox" name="politica" className="mt-0.5 size-5 shrink-0 accent-petroleo" aria-invalid={policyError ? true : undefined} aria-describedby={policyError ? 'politica-erro' : undefined} />
+          <input id="politica" type="checkbox" name="politica" className="mt-0.5 size-5 shrink-0 accent-turquesa" aria-invalid={policyError ? true : undefined} aria-describedby={policyError ? 'politica-erro' : undefined} />
           <span>Li e aceito a política de cancelamento: {policy}</span>
         </label>
         {policyError && (

@@ -37,7 +37,7 @@ export default async function MinhasReservasPage({ searchParams }: Props) {
         {sp.verificado === '1' && <Alert tone="success" title="E-mail confirmado"><p>Agora você pode bloquear estações.</p></Alert>}
         {!user.emailVerified && (
           <Alert tone="info" title="Confirme seu e-mail">
-            <p>Você precisa confirmar o e-mail antes de bloquear uma estação. <Link className="font-semibold text-petroleo underline underline-offset-4" href="/verificar-email">Reenviar link</Link></p>
+            <p>Você precisa confirmar o e-mail antes de bloquear uma estação. <Link className="font-semibold text-turquesa underline underline-offset-4" href="/verificar-email">Reenviar link</Link></p>
           </Alert>
         )}
         {list.length === 0 ? (
@@ -70,7 +70,7 @@ function Section({ title, items, empty }: { title: string; items: BookingSummary
               <Link href={`/reservas/${b.id}`} className="block rounded-xl focus-visible:outline-3 focus-visible:outline-turquesa">
                 <Card className="gap-3 transition-transform duration-150 hover:-translate-y-0.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-sm text-ardosia">{b.code}</span>
+                    <span className="font-mono text-sm text-ink-muted">{b.code}</span>
                     <Badge tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</Badge>
                   </div>
                   <p className="text-lg font-bold">{formatBusinessDate(b.date)}</p>

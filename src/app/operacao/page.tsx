@@ -75,10 +75,10 @@ export default async function OperacaoPage({ searchParams }: { searchParams: Pro
               <li key={r.stationCode}>
                 <Card className="h-full gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p><span className="font-mono text-ardosia">{r.stationCode}</span> <span className="font-bold">{r.stationName}</span></p>
+                    <p><span className="font-mono text-ink-muted">{r.stationCode}</span> <span className="font-bold">{r.stationName}</span></p>
                     {r.maintenance ? <Badge tone="maintenance">Em manutenção</Badge> : b ? <Badge tone={BOOKING_TONE[b.status]}>{BOOKING_LABEL[b.status]}</Badge> : <Badge>Livre</Badge>}
                   </div>
-                  {r.maintenance && <p className="text-sm text-ardosia">{r.maintenance}</p>}
+                  {r.maintenance && <p className="text-sm text-ink-muted">{r.maintenance}</p>}
                   {b ? (
                     <>
                       <p className="text-sm">

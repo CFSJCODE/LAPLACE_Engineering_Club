@@ -20,7 +20,7 @@ export default async function CriarContaPage({ searchParams }: Props) {
       description={
         <>
           Você confirma o e-mail antes de pagar a primeira reserva. Já tem conta?{' '}
-          <Link className="font-semibold text-petroleo underline-offset-4 hover:underline" href={`/entrar?next=${encodeURIComponent(next)}`}>
+          <Link className="font-semibold text-turquesa underline-offset-4 hover:underline" href={`/entrar?next=${encodeURIComponent(next)}`}>
             Entrar
           </Link>
         </>

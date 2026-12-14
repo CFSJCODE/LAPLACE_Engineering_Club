@@ -5,28 +5,29 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Tokens semânticos no formato do shadcn/ui.
-   60/30/10: azul como base (fundo, navegação), marfim nas superfícies de leitura, cobre e turquesa nos destaques. */
+   60/30/10: azul como base (fundo, navegação), marinho elevado nas superfícies de leitura, cobre e turquesa nos destaques. */
 :root {
   --radius: 0.625rem;
 
-  /* 60/30/10: marinho como base, marfim nas superfícies de leitura, cobre e turquesa nos destaques. */
+  /* 60/30/10: marinho como base, marinho elevado nas superfícies de leitura, cobre e turquesa nos destaques. */
   --background: var(--lp-marinho);
   --foreground: var(--lp-marfim);
 
-  --card: var(--lp-marfim);
-  --card-foreground: var(--lp-marinho);
-  --popover: var(--lp-marfim);
-  --popover-foreground: var(--lp-marinho);
+  /* Cartões em marinho elevado (pedido do Cláudio em 14/12/2026): integram-se ao fundo sem destacar. */
+  --card: var(--lp-marinho-2);
+  --card-foreground: var(--lp-marfim); /* 13,6:1 */
+  --popover: var(--lp-marinho-2);
+  --popover-foreground: var(--lp-marfim);
 
   --primary: var(--lp-cobre); /* texto marinho sobre cobre: 7,7:1 */
   --primary-foreground: var(--lp-marinho);
   --secondary: var(--lp-petroleo); /* texto marfim sobre petróleo: 7,2:1 */
   --secondary-foreground: var(--lp-marfim);
 
-  --muted: var(--lp-marfim-2);
-  --muted-foreground: var(--lp-ardosia); /* 5,8:1 sobre marfim */
-  --accent: var(--lp-marfim-2);
-  --accent-foreground: var(--lp-marinho);
+  --muted: var(--lp-marinho-3);
+  --muted-foreground: var(--lp-ardosia-clara); /* 7,9:1 sobre o marinho elevado */
+  --accent: var(--lp-marinho-3);
+  --accent-foreground: var(--lp-marfim);
 
   --destructive: var(--lp-vermelho);
   --destructive-foreground: var(--lp-marfim);
@@ -34,9 +35,9 @@
   --success: var(--lp-petroleo);
   --warning: var(--lp-cobre-escuro);
 
-  --border: var(--lp-divisoria);
-  --input: #9fb0bb;
-  --ring: var(--lp-petroleo);
+  --border: rgba(246, 244, 239, 0.14);
+  --input: #7d93a4; /* borda de campo: 3,4:1 sobre o marinho elevado */
+  --ring: var(--lp-turquesa);
 
   /* Superfícies escuras (cabeçalho, barra lateral, hero) */
   --ink: var(--lp-marinho);
@@ -139,14 +140,12 @@
     @apply font-heading font-bold tracking-tight;
     line-height: 1.12;
   }
-  /* Foco: turquesa sobre o marinho (10,9:1), petróleo sobre o marfim (7,2:1). */
+  /* Foco: turquesa em todo o site (10,9:1 sobre o marinho). */
   :focus-visible {
     outline: 3px solid var(--lp-turquesa);
     outline-offset: 2px;
   }
-  [data-slot='card']:not(.glass) :focus-visible {
-    outline-color: var(--lp-petroleo);
-  }
+
   .font-mono, time {
     font-variant-numeric: tabular-nums;
   }

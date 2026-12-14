@@ -92,8 +92,8 @@ export default async function ReservaPage({ params }: Props) {
               {pendingDaily?.method === 'pix' && (
                 <div className="flex flex-col gap-2">
                   <p className="text-sm font-bold">Pix copia e cola (simulado, não pague)</p>
-                  <p className="flex items-start gap-2 break-all rounded-md border border-divisoria bg-white p-3 font-mono text-xs">
-                    <Copy className="mt-0.5 size-4 shrink-0 text-ardosia" aria-hidden />
+                  <p className="flex items-start gap-2 break-all rounded-md border border-ink-line bg-marinho p-3 font-mono text-xs">
+                    <Copy className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
                     SIMULADO.PIX.LAPLACE.{pendingDaily.id}.{pendingDaily.amount}BRL.NAO-PAGAR
                   </p>
                 </div>
@@ -116,7 +116,7 @@ export default async function ReservaPage({ params }: Props) {
           {b.status === 'expirada' && (
             <Alert tone="warning" title="Bloqueio expirado">
               <p>O prazo de pagamento terminou e a estação voltou para a agenda. Se algum pagamento chegar depois disso, ele vai para conciliação e é estornado.</p>
-              <p><Link className="font-semibold text-petroleo underline underline-offset-4" href={`/disponibilidade?data=${b.date}`}>Ver disponibilidade nessa data</Link></p>
+              <p><Link className="font-semibold text-turquesa underline underline-offset-4" href={`/disponibilidade?data=${b.date}`}>Ver disponibilidade nessa data</Link></p>
             </Alert>
           )}
 
@@ -179,13 +179,13 @@ export default async function ReservaPage({ params }: Props) {
         <aside className="flex flex-col gap-6">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Receipt className="size-5 text-petroleo" aria-hidden /> Extrato</CardTitle>
+              <CardTitle className="flex items-center gap-2"><Receipt className="size-5 text-turquesa" aria-hidden /> Extrato</CardTitle>
               <CardDescription>Tudo o que foi cobrado e estornado nesta reserva.</CardDescription>
             </CardHeader>
             {b.charges.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma cobrança gerada ainda.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-divisoria">
+              <ul className="flex flex-col divide-y divide-ink-line">
                 {b.charges.map((c) => (
                   <li key={c.id} className="flex flex-col gap-1 py-3">
                     <div className="flex items-center justify-between gap-2">
@@ -201,7 +201,7 @@ export default async function ReservaPage({ params }: Props) {
               </ul>
             )}
             {b.refunds.length > 0 && (
-              <ul className="flex flex-col gap-2 border-t border-divisoria pt-3 text-sm">
+              <ul className="flex flex-col gap-2 border-t border-ink-line pt-3 text-sm">
                 {b.refunds.map((r) => (
                   <li key={r.createdAt} className="flex justify-between gap-2">
                     <span>Estorno {r.status === 'confirmado' ? 'confirmado' : 'solicitado'}</span>
@@ -210,7 +210,7 @@ export default async function ReservaPage({ params }: Props) {
                 ))}
               </ul>
             )}
-            <p className="flex justify-between border-t border-divisoria pt-3 font-bold">
+            <p className="flex justify-between border-t border-ink-line pt-3 font-bold">
               <span>Pago</span><span className="font-mono">{formatBRL(paidTotal)}</span>
             </p>
             {paidTotal > 0 && (
@@ -233,7 +233,7 @@ export default async function ReservaPage({ params }: Props) {
               ))}
             </ul>
             {b.visit && (
-              <p className="flex items-center gap-2 text-sm"><CircleCheck className="size-4 text-petroleo" aria-hidden /> Visita: {VISIT_LABEL[b.visit.status]}</p>
+              <p className="flex items-center gap-2 text-sm"><CircleCheck className="size-4 text-turquesa" aria-hidden /> Visita: {VISIT_LABEL[b.visit.status]}</p>
             )}
             {b.originalPlan !== b.plan && <p className="text-sm text-muted-foreground">Plano original: {PLAN_LABEL[b.originalPlan]}.</p>}
           </Card>

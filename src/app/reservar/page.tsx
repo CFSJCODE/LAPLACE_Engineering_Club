@@ -76,7 +76,7 @@ export default async function ReservarPage({ searchParams }: Props) {
           <Alert tone="info" title="Confirme seu e-mail para bloquear">
             <p>
               Enviamos um link para {user.email}.{' '}
-              <Link className="font-semibold text-petroleo underline underline-offset-4" href={`/verificar-email?next=${encodeURIComponent(`/reservar?${query}`)}`}>
+              <Link className="font-semibold text-turquesa underline underline-offset-4" href={`/verificar-email?next=${encodeURIComponent(`/reservar?${query}`)}`}>
                 Abrir a confirmação
               </Link>
               . Sua seleção continua aqui.

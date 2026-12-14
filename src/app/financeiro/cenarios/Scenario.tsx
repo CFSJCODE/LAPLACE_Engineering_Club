@@ -68,7 +68,7 @@ export function Scenario({ initial }: { initial: Form }) {
                 ['Ponto de equilíbrio', result.r.breakEvenDailies === null ? '—' : `${result.r.breakEvenDailies} diárias (${formatPercent(result.r.breakEvenOccupancy)})`],
               ] as const
             ).map(([l, v], i) => (
-              <div key={l} className={`rounded-lg border p-3 ${i === 4 ? 'col-span-2 border-petroleo' : 'border-divisoria'}`}>
+              <div key={l} className={`rounded-lg border p-3 ${i === 4 ? 'col-span-2 border-turquesa' : 'border-ink-line'}`}>
                 <dt className="text-xs text-muted-foreground">{l}</dt>
                 <dd className="font-mono text-xl">{v}</dd>
               </div>

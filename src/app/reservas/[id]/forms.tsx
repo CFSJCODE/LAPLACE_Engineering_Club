@@ -28,8 +28,8 @@ export function HoldCountdown({ expiresAt, serverNow }: { expiresAt: string; ser
   const s = Math.max(0, Math.floor(left / 1000))
   const label = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-cobre/40 bg-cobre/10 p-4 text-marinho" role="timer" aria-live="off">
-      <Timer className="size-6 text-cobre-escuro" aria-hidden />
+    <div className="flex items-center gap-3 rounded-lg border border-cobre/40 bg-cobre/10 p-4 text-marfim" role="timer" aria-live="off">
+      <Timer className="size-6 text-cobre" aria-hidden />
       <div>
         <p className="font-mono text-2xl font-bold tabular-nums">{label}</p>
         <p className="text-sm">{s > 0 ? 'para concluir o pagamento. Depois disso, a estação volta para a agenda.' : 'Prazo encerrado. Atualizando…'}</p>
@@ -52,8 +52,8 @@ export function PayForm({ bookingId, current }: { bookingId: string; current: 'p
             ['cartao', 'Cartão', 'Crédito à vista, no ambiente do provedor.'],
           ] as const
         ).map(([v, l, d]) => (
-          <label key={v} className="flex cursor-pointer items-start gap-3 rounded-lg border border-divisoria bg-white p-4 has-checked:border-petroleo has-checked:ring-2 has-checked:ring-petroleo/25">
-            <input type="radio" name="metodo" value={v} defaultChecked={(current ?? 'pix') === v} className="mt-1 accent-petroleo" />
+          <label key={v} className="flex cursor-pointer items-start gap-3 rounded-lg border border-ink-line bg-marinho p-4 has-checked:border-turquesa has-checked:ring-2 has-checked:ring-turquesa/25">
+            <input type="radio" name="metodo" value={v} defaultChecked={(current ?? 'pix') === v} className="mt-1 accent-turquesa" />
             <span>
               <span className="block font-bold">{l}</span>
               <span className="block text-sm text-muted-foreground">{d}</span>

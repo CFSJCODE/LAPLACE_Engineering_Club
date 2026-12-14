@@ -31,7 +31,7 @@ export default async function EquipamentosPage() {
             <li key={r.code}>
               <Card className="gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p><span className="font-mono text-ardosia">{r.code}</span> <span className="font-bold">{r.name}</span> <span className="text-sm text-muted-foreground">· {r.type}</span></p>
+                  <p><span className="font-mono text-ink-muted">{r.code}</span> <span className="font-bold">{r.name}</span> <span className="text-sm text-muted-foreground">· {r.type}</span></p>
                   {r.maintenance.length ? <Badge tone="maintenance">Manutenção aberta</Badge> : <Badge tone="success">Operando</Badge>}
                 </div>
                 {r.maintenance.map((m) => (

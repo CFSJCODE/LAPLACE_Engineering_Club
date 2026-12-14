@@ -31,7 +31,7 @@ export default async function EntrarPage({ searchParams }: Props) {
       description={
         <>
           Ainda não tem conta?{' '}
-          <Link className="font-semibold text-petroleo underline-offset-4 hover:underline" href={`/criar-conta?next=${encodeURIComponent(next)}`}>
+          <Link className="font-semibold text-turquesa underline-offset-4 hover:underline" href={`/criar-conta?next=${encodeURIComponent(next)}`}>
             Criar conta
           </Link>
         </>

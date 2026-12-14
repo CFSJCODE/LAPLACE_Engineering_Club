@@ -17,7 +17,7 @@ const buttonVariants = cva(
         ghost: 'text-card-foreground hover:bg-accent',
         'ghost-ink': 'text-ink-foreground hover:bg-ink-raised',
         destructive: 'bg-destructive text-destructive-foreground shadow-sm hover:bg-[#7a231c]',
-        link: 'text-petroleo underline-offset-4 hover:underline',
+        link: 'text-turquesa underline-offset-4 hover:underline',
       },
       size: {
         sm: 'h-9 px-3 text-sm',

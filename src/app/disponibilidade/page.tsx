@@ -105,7 +105,7 @@ export default async function DisponibilidadePage({ searchParams }: Props) {
                   {alternatives.slice(0, 4).map((a, i) => (
                     <span key={a.date}>
                       {i > 0 && ', '}
-                      <Link className="font-semibold text-petroleo underline underline-offset-4" href={`/disponibilidade?data=${a.date}${equipment ? `&equipamento=${equipment}` : ''}`}>
+                      <Link className="font-semibold text-turquesa underline underline-offset-4" href={`/disponibilidade?data=${a.date}${equipment ? `&equipamento=${equipment}` : ''}`}>
                         {formatBusinessDate(a.date, 'short')} ({a.stations} {a.stations === 1 ? 'estação' : 'estações'})
                       </Link>
                     </span>
@@ -162,25 +162,25 @@ function StationCard({ station: s, date, focusPlan, prices }: { station: Station
       <Card className="h-full gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="font-mono text-sm text-ardosia">{s.code}</p>
+            <p className="font-mono text-sm text-ink-muted">{s.code}</p>
             <h3 className="text-xl">{s.name}</h3>
           </div>
           {s.inMaintenance ? <Badge tone="maintenance">Em manutenção</Badge> : s.occupied ? <Badge tone="danger">Reservada</Badge> : <Badge tone="success">Livre</Badge>}
         </div>
         <p className="text-sm">{s.description}</p>
-        {s.maintenanceReason && <p className="text-sm text-ardosia">Motivo: {s.maintenanceReason}</p>}
-        {s.restrictions && <p className="text-sm text-ardosia">{s.restrictions}</p>}
-        {s.software.length > 0 && <p className="text-xs text-ardosia">Programas autorizados: {s.software.join(', ')}.</p>}
-        <ul className="mt-auto flex flex-col divide-y divide-divisoria border-t border-divisoria">
+        {s.maintenanceReason && <p className="text-sm text-ink-muted">Motivo: {s.maintenanceReason}</p>}
+        {s.restrictions && <p className="text-sm text-ink-muted">{s.restrictions}</p>}
+        {s.software.length > 0 && <p className="text-xs text-ink-muted">Programas autorizados: {s.software.join(', ')}.</p>}
+        <ul className="mt-auto flex flex-col divide-y divide-ink-line border-t border-ink-line">
           {s.plans.map((p) => {
             const st = STATUS[p.status]
             return (
               <li key={p.plan} className={`flex flex-wrap items-center justify-between gap-3 py-3 ${focusPlan === p.plan ? 'font-semibold' : ''}`}>
                 <div className="flex min-w-0 flex-col gap-1">
                   <span>
-                    {PLAN_LABEL[p.plan]} <span className="font-mono text-sm text-ardosia">{formatBRL(prices[p.plan]!, { whole: true })}</span>
+                    {PLAN_LABEL[p.plan]} <span className="font-mono text-sm text-ink-muted">{formatBRL(prices[p.plan]!, { whole: true })}</span>
                   </span>
-                  {p.status !== 'disponivel' && <span className="text-xs text-ardosia">{p.reason}</span>}
+                  {p.status !== 'disponivel' && <span className="text-xs text-ink-muted">{p.reason}</span>}
                 </div>
                 {p.status === 'disponivel' ? (
                   <Button asChild size="sm">
