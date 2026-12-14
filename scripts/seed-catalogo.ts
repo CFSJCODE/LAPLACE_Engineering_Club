@@ -5,7 +5,7 @@
 import { Firestore } from '@google-cloud/firestore'
 import { OAuth2Client } from 'google-auth-library'
 import type { Firestore as AdminFirestore } from 'firebase-admin/firestore'
-import { writeCatalog, PRICE_VERSION_ID } from './catalog-data'
+import { writeCatalog, PRICE_VERSION_ID, PRICE_VERSION_V1 } from './catalog-data'
 
 const projectId = process.argv[2]
 const token = process.env.GOOGLE_OAUTH_ACCESS_TOKEN
@@ -17,10 +17,12 @@ const authClient = new OAuth2Client()
 authClient.setCredentials({ access_token: token })
 const db = new Firestore({ projectId, authClient, preferRest: true }) as unknown as AdminFirestore
 
-const existing = await db.doc(`priceVersions/${PRICE_VERSION_ID}`).get()
-const validFrom = (existing.get('validFrom') as number | undefined) ?? Date.now() - 60_000
+// Cada versão guarda a própria data de vigência: regravar não muda quando ela começou a valer.
+const [v1, v2] = await Promise.all([db.doc(`priceVersions/${PRICE_VERSION_V1}`).get(), db.doc(`priceVersions/${PRICE_VERSION_ID}`).get()])
+const validFrom = (v1.get('validFrom') as number | undefined) ?? Date.now() - 60_000
+const v2From = (v2.get('validFrom') as number | undefined) ?? Date.now() - 1000
 const batch = db.batch()
-writeCatalog(db, batch, validFrom)
+writeCatalog(db, batch, validFrom, v2From)
 const counter = await db.doc('counters/bookings').get()
 if (!counter.exists) batch.set(db.doc('counters/bookings'), { next: 1001 })
 await batch.commit()

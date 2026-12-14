@@ -14,19 +14,19 @@ export default async function CenariosPage() {
     <PageShell
       width="wide"
       title="Cenários de viabilidade"
-      lead="Hipóteses de planejamento, não resultados. O cenário inicial é o da proposta: 8 estações, 22 dias, 100 diárias a R$ 109 de receita média."
+      lead="Hipóteses de planejamento, não resultados. O cenário inicial usa os custos pesquisados em dez/2026: 5 estações, 22 dias, 66 diárias (60% de ocupação) a R$ 385 de receita média, custo variável de R$ 47,32 por diária (energia, consumíveis, impostos e taxa de pagamento) e R$ 18.073,59 de custos fixos com depreciação."
       actions={<Button asChild variant="outline-ink" size="sm"><Link href="/financeiro">Voltar para o financeiro</Link></Button>}
     >
       <Card>
         <Scenario
           initial={{
-            stations: '8',
+            stations: '5',
             operatingDays: '22',
             offeredDailies: '',
-            soldDailies: '100',
-            averageRevenue: '109,00',
-            averageVariableCost: '20,00',
-            monthlyFixedCosts: '8.900,00',
+            soldDailies: '66',
+            averageRevenue: '385,00',
+            averageVariableCost: '47,32',
+            monthlyFixedCosts: '18.073,59',
           }}
         />
       </Card>

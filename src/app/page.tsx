@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { Impressao3D } from '@/server/catalog'
 import { WorkstationSpec } from '@/components/WorkstationSpec'
 import Image from 'next/image'
 import { ArrowDownRight, Check } from 'lucide-react'
@@ -89,6 +90,7 @@ export default async function HomePage() {
             Precisou medir: Instrumentação por mais {formatBRL(up2, { whole: true })}. No fim do dia, {formatBRL(p.projeto + up1 + up2, { whole: true })}, o mesmo preço de quem reservou Instrumentação desde cedo.
           </p>
         </div>
+        {prices.impressao3d && <Impressao3DBox t={prices.impressao3d} />}
         <div className="mt-4">
           <WorkstationSpec />
         </div>
@@ -113,5 +115,19 @@ export default async function HomePage() {
         </div>
       </section>
     </>
+  )
+}
+
+function Impressao3DBox({ t }: { t: Impressao3D }) {
+  // Exemplo fixo de 60 g e 1 hora de máquina, para quem nunca orçou uma impressão.
+  const exemplo = t.preparo + 60 * t.porGrama + t.porHora
+  return (
+    <div className="mt-4 rounded-2xl border border-ink-line p-6">
+      <h3 className="text-xl">Impressão 3D sob orçamento</h3>
+      <p className="mt-2 text-ink-muted">
+        Na {t.maquina}, em {t.materiais}. O orçamento soma preparo do arquivo ({formatBRL(t.preparo)}), material ({formatBRL(t.porGrama)} por grama) e
+        tempo de máquina ({formatBRL(t.porHora)} por hora). Uma peça de 60 g impressa em 1 hora sai por {formatBRL(exemplo)}.
+      </p>
+    </div>
   )
 }

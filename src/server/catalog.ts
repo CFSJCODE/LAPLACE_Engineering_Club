@@ -63,20 +63,21 @@ export type MaintenanceDoc = {
   createdAt: number
 }
 
-export type PriceVersion = { id: string; label: string; prices: Record<PlanCode, Cents> }
+export type Impressao3D = { preparo: Cents; porGrama: Cents; porHora: Cents; maquina: string; materiais: string }
+export type PriceVersion = { id: string; label: string; prices: Record<PlanCode, Cents>; impressao3d: Impressao3D | null }
 
 /** Versão de preços vigente (a de maior início já alcançado). */
 export async function currentPriceVersion(): Promise<PriceVersion> {
   const snap = await db().collection(C.prices).where('validFrom', '<=', nowMs()).orderBy('validFrom', 'desc').limit(1).get()
   const d = snap.docs[0]
   if (!d) throw new Error('Tabela de preços vigente ausente: rode a carga de dados (npm run seed).')
-  return { id: d.id, label: d.get('label'), prices: d.get('prices') }
+  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null }
 }
 
 export async function priceVersion(id: string): Promise<PriceVersion> {
   const d = await db().collection(C.prices).doc(id).get()
   if (!d.exists) throw new Error(`Versão de preços ${id} ausente.`)
-  return { id: d.id, label: d.get('label'), prices: d.get('prices') }
+  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null }
 }
 
 type PlanDoc = { code: PlanCode; name: string; tier: number; purpose: string; includes: string[]; requirements: { type: string; quantity: number }[] }
@@ -93,6 +94,7 @@ export async function currentPrices() {
   return {
     versionId: version.id,
     label: version.label,
+    impressao3d: version.impressao3d,
     plans: plans.map((p) => ({ code: p.code, name: p.name, tier: p.tier, purpose: p.purpose, includes: p.includes, price: version.prices[p.code] })),
   }
 }

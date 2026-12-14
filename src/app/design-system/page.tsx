@@ -67,7 +67,7 @@ export default function DesignSystemPage() {
             <p className="max-w-[68ch]">
               Reserve uma estação por um dia, com os instrumentos que seu projeto exige. Se precisar de mais recursos, pague apenas a diferença.
             </p>
-            <p className="font-mono text-sm">LAP-1042 · R$ 159,00 · 09h às 18h</p>
+            <p className="font-mono text-sm">LAP-1042 · R$ 409,00 · 09h às 18h</p>
           </Card>
         </Section>
 
@@ -157,9 +157,9 @@ export default function DesignSystemPage() {
                 <TabsTrigger value="bancada">Bancada</TabsTrigger>
                 <TabsTrigger value="instrumentacao">Instrumentação</TabsTrigger>
               </TabsList>
-              <TabsContent value="projeto">Workstation, monitor e softwares autorizados. R$ 69.</TabsContent>
-              <TabsContent value="bancada">Tudo do Projeto, mais ferro de solda, fonte e multímetro. R$ 109.</TabsContent>
-              <TabsContent value="instrumentacao">Tudo da Bancada, mais osciloscópio e microscópio. R$ 159.</TabsContent>
+              <TabsContent value="projeto">Workstation, monitor e softwares autorizados. R$ 369.</TabsContent>
+              <TabsContent value="bancada">Tudo do Projeto, mais ferro de solda, fonte e multímetro. R$ 389.</TabsContent>
+              <TabsContent value="instrumentacao">Tudo da Bancada, mais osciloscópio e microscópio. R$ 409.</TabsContent>
             </Tabs>
           </Card>
         </Section>
@@ -184,7 +184,7 @@ export default function DesignSystemPage() {
                 <CardDescription>BC-01 · terça, 15 de dezembro</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-mono text-2xl text-cobre">R$ 159,00</p>
+                <p className="font-mono text-2xl text-cobre">R$ 409,00</p>
               </CardContent>
             </Card>
           </div>

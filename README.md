@@ -38,7 +38,7 @@ A porta 3100 foi escolhida porque a 3000 está ocupada por outro serviço nesta 
 
 ## Demonstração em dois minutos
 
-1. **Início** (`/`): compare as três diárias (R$ 69, R$ 109, R$ 159) e veja o exemplo de upgrade 69 → +40 → +50 = 159.
+1. **Início** (`/`): compare as três diárias (R$ 369, R$ 389, R$ 409, tabela v2 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +20 → +20 = 409 e os preços de impressão 3D.
 2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
 3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.
 4. Na revisão, tente bloquear sem aceitar a política (o erro aparece no campo). Aceite e bloqueie: começa a contagem de 10 minutos.
