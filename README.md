@@ -1,52 +1,91 @@
-# Laplace Engineering Club
+<div align="center">
 
-Laboratório de engenharia por diária: o cliente compara três diárias, vê as estações e instrumentos livres numa data, cria conta, bloqueia a vaga por alguns minutos, paga com Pix ou cartão e recebe recibo. A recepção confere equipamentos, registra entrada e saída e abre manutenções. O financeiro acompanha cobranças, eventos do provedor, conciliação, estornos e cenários de viabilidade.
+<img src="public/brand/Laplace-Principal.svg" alt="Laplace Engineering Club" width="360">
 
-> **Ambiente de demonstração.** Dados sintéticos, pagamentos e e-mails simulados, nenhum valor cobrado. O espaço físico, clientes e resultados comerciais não existem. Programas licenciados (AutoCAD, Revit) não são anunciados.
+### Plataforma de reservas por diária para laboratório compartilhado de engenharia
 
-## Pilha
+[![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
+![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-46%20aprovados-2EAD33?style=flat-square)
+![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
-- Next.js 16 (App Router, Server Actions), React 19, TypeScript estrito, Tailwind v4 e componentes no padrão shadcn/ui.
-- Firebase Auth e Cloud Firestore, acessados só pelo servidor via Admin SDK. As regras do Firestore negam qualquer leitura ou gravação direta do navegador.
-- Provedor de pagamento simulado com webhook assinado (HMAC), atrás de uma interface pronta para um provedor real.
-- Vitest (unitários e integração contra o emulador) e Playwright com o Edge instalado para as capturas.
+![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Radix-000000?style=for-the-badge&logo=shadcnui&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%C2%B7%20Firestore-DD2C00?style=for-the-badge&logo=firebase&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google%20Cloud-Workload%20Identity-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-gru1-000000?style=for-the-badge&logo=vercel&logoColor=white)
+![Zod](https://img.shields.io/badge/Zod-4.6-3E67B1?style=for-the-badge&logo=zod&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-5.1-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
+![ESLint](https://img.shields.io/badge/ESLint-9-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-24-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)
 
-## Rodar localmente
+</div>
 
-Pré-requisitos: Node 22+, Firebase CLI e Java 21 (para os emuladores). Nada remoto é usado.
+---
 
-```powershell
-npm install
-copy .env.example .env.local   # gere um PAYMENT_WEBHOOK_SECRET aleatório
-npm run emulators              # Auth 9099, Firestore 8080, interface 4000 (deixe aberto)
-npm run db:seed                # dados sintéticos no emulador
-npm run dev                    # http://localhost:3100
-```
+## Sumário
 
-Contas de teste (todas com a senha `laplace-demo-2026`): `ana@demo.laplace.test` e `bruno@demo.laplace.test` (clientes), `recepcao@demo.laplace.test` (operação), `financeiro@demo.laplace.test`, `admin@demo.laplace.test`.
+- [Visão geral](#visão-geral)
+- [Funcionalidades](#funcionalidades)
+- [Tabela de preços](#tabela-de-preços)
+- [Tecnologias](#tecnologias)
+- [Arquitetura](#arquitetura)
+- [Modelo de dados (Firestore)](#modelo-de-dados-firestore)
+- [Execução local](#execução-local)
+- [Qualidade e testes](#qualidade-e-testes)
+- [Roteiro de demonstração](#roteiro-de-demonstração)
+- [Publicação e segurança](#publicação-e-segurança)
+- [Documentação](#documentação)
+- [Aviso](#aviso)
 
-Verificações:
+## Visão geral
 
-```powershell
-npm run typecheck
-npm run lint
-npm test          # precisa dos emuladores de pé; usa o projeto separado demo-laplace-test
-npm run build
-```
+A **Laplace Engineering Club** é um laboratório de elétrica e eletrônica com estações de projeto, alugado por diária. Esta plataforma cobre a operação de ponta a ponta:
 
-A porta 3100 foi escolhida porque a 3000 está ocupada por outro serviço nesta máquina.
+- **Cliente:** compara as diárias, consulta estações e instrumentos livres numa data, cria a conta, bloqueia a vaga por alguns minutos, paga com Pix ou cartão e recebe o recibo.
+- **Recepção:** confere os equipamentos, registra entrada e saída e abre manutenções.
+- **Financeiro:** acompanha cobranças, eventos do provedor de pagamento, conciliação, estornos e cenários de viabilidade.
 
-## Demonstração em dois minutos
+| Início | Disponibilidade |
+|---|---|
+| <img src="docs/evidencias/inicio-1440.png" alt="Página inicial" width="420"> | <img src="docs/evidencias/disponibilidade-1440.png" alt="Disponibilidade" width="420"> |
 
-1. **Início** (`/`): compare as três diárias (R$ 369, R$ 389, R$ 409, tabela v2 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +20 → +20 = 409 e os preços de impressão 3D.
-2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
-3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.
-4. Na revisão, tente bloquear sem aceitar a política (o erro aparece no campo). Aceite e bloqueie: começa a contagem de 10 minutos.
-5. **Gere a cobrança Pix** e use o **simulador do provedor**: teste *Recusar*, gere outra, *Aprovar*. A reserva só confirma pelo evento assinado. *Reenviar último evento* mostra a idempotência.
-6. Em outra reserva, clique em **Antecipar fim do bloqueio** e depois em **Simular pagamento tardio**: a vaga não volta, e a cobrança vai para conciliação.
-7. Numa reserva confirmada, faça **upgrade**: paga-se só a diferença com o preço da tabela da reserva.
-8. Entre como **recepção**: na agenda de hoje, confira equipamentos, registre entrada e saída. Em *Equipamentos e manutenção*, abra uma manutenção no OSC-01 e veja o aviso chegar à reserva afetada.
-9. Entre como **financeiro**: totais por situação, conciliação com *Solicitar estorno* e *Simular confirmação*, exportação CSV e o simulador de viabilidade (176 diárias, 56,8% de ocupação, resultado zero).
+## Funcionalidades
+
+| Área | Capacidades |
+|---|---|
+| **Conta** | Cadastro com e-mail e senha ou com Google, verificação de e-mail, recuperação de acesso e sessão httpOnly no servidor |
+| **Reservas** | Disponibilidade por data e instrumento, bloqueio temporário, upgrade de diária pagando só a diferença, cancelamento com política aceita |
+| **Pagamentos** | Provedor simulado com webhook assinado (HMAC), idempotência por evento e conciliação de divergências |
+| **Operação** | Agenda do dia, conferência de equipamentos, entrada e saída, manutenção com aviso às reservas afetadas |
+| **Financeiro** | Totais por situação, conciliação, estornos, exportação CSV e simulador de viabilidade |
+| **Impressão 3D** | Orçamento por preparo, massa e tempo de máquina |
+
+## Tabela de preços
+
+Tabela vigente **v2 · custos reais · dez/2026**, calculada em [`docs/CUSTOS.md`](docs/CUSTOS.md) com custos pesquisados, 60% de ocupação e 15% de margem.
+
+| Diária | Inclui | Preço |
+|---|---|---|
+| **Projeto** | Workstation Dell Pro Max Tower T2 e monitor Dell UltraSharp 52 | R$ 369 |
+| **Bancada** | Tudo de Projeto, mais estação de solda, fonte de bancada e multímetro | R$ 389 |
+| **Instrumentação** | Tudo de Bancada, mais osciloscópio e microscópio reservados | R$ 409 |
+| **Impressão 3D** | Preparo R$ 12, material R$ 0,20/g e máquina R$ 3,50/h | sob orçamento |
+
+## Tecnologias
+
+| Camada | Escolha |
+|---|---|
+| Aplicação | Next.js 16 (App Router e Server Actions), React 19, TypeScript estrito |
+| Interface | Tailwind CSS 4, componentes no padrão shadcn/ui sobre Radix, ícones Lucide, design system próprio da marca |
+| Dados e identidade | Cloud Firestore e Firebase Authentication, acessados só pelo servidor via Admin SDK |
+| Validação | Zod em todas as entradas de formulário e de webhook |
+| Infraestrutura | Vercel (região São Paulo) com Workload Identity Federation no Google Cloud, sem chave privada |
+| Qualidade | Vitest (unitários e integração no emulador), Playwright, ESLint |
 
 ## Arquitetura
 
@@ -61,7 +100,7 @@ tests/db        integração no emulador: concorrência, ciclo de vida, isolamen
 Decisões principais:
 
 - **Garantia contra reserva dupla.** Cada recurso tem um documento de trava por dia, `allocations/{recurso}__{data}`. A transação lê todas as travas candidatas e só grava se continuarem livres. Na disputa, o Firestore refaz a transação perdedora, que encontra o recurso ocupado. Não há gravação pela metade.
-- **Bloqueio com prazo.** A trava guarda `expiresAt`, e travas vencidas não ocupam recurso. A varredura (`releaseExpiredHolds`) marca a reserva como expirada e encerra as cobranças pendentes. Ela roda antes de leituras e a cada minuto pelo `instrumentation.ts`. Na Vercel, pode ser agendada por Vercel Schedules.
+- **Bloqueio com prazo.** A trava guarda `expiresAt`, e travas vencidas não ocupam recurso. A varredura (`releaseExpiredHolds`) marca a reserva como expirada e encerra as cobranças pendentes. Ela roda antes de leituras e, localmente, a cada minuto pelo `instrumentation.ts`.
 - **Pagamento.** Só o webhook com assinatura válida muda o estado de uma cobrança. Há idempotência pelo id do evento (`paymentEvents/{provedor}__{evento}`) e pelo estado atual. Valor divergente e pagamento fora do prazo viram casos de conciliação, nunca confirmação.
 - **Identidade.** A senha fica no Firebase Auth. O servidor troca o token por um cookie de sessão httpOnly (5 dias) e lê o papel no perfil do Firestore. Sair revoga os tokens da conta. Os links de verificação e de redefinição são tokens de uso único guardados só como hash.
 - **Estados.** Reserva, cobrança e visita só mudam por transições permitidas (`assertTransition`), substituindo os gatilhos do protótipo relacional (o SQL antigo está em `docs/legado-postgres`).
@@ -106,17 +145,78 @@ erDiagram
 
 Valores em centavos inteiros; datas comerciais como `AAAA-MM-DD` no fuso America/Sao_Paulo; instantes em milissegundos.
 
-## Publicação
+## Execução local
 
-No ar em **https://laplaceengineeringclub.vercel.app** (Vercel, região São Paulo `gru1`), com o projeto Firebase `laplace-engineering-club` (Firestore em `southamerica-east1`).
+**Pré-requisitos:** Node.js 24, Firebase CLI e Java 21 (para os emuladores). Nenhum serviço remoto é usado.
 
-- **Sem chave privada.** A Vercel troca o token OIDC de cada requisição por um token curto da conta de serviço `laplace-app` (Workload Identity Federation: pool e provedor `vercel`, aceitos só para o projeto `laplaceengineeringclub`, ambiente de produção). A conta de serviço tem apenas `datastore.user` e `firebaseauth.admin`.
-- **E-mails reais pelo Firebase.** Confirmação de e-mail e redefinição de senha são enviadas pelo próprio Firebase ao dono do endereço. A caixa simulada e as contas de demonstração existem só no emulador local.
-- **Entrar com Google** ativo (o servidor confere o token do Google e abre a mesma sessão httpOnly).
-- **Pagamentos continuam simulados** (`DEMO_MODE=true`): nenhum valor é cobrado.
-- Catálogo carregado com `scripts/seed-catalogo.ts`; papéis internos definidos com `scripts/definir-papel.ts` (ambos usam o token do `gcloud` de quem roda, sem chave).
-- Variáveis de produção na Vercel: `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `PAYMENT_WEBHOOK_SECRET` (sensível), `APP_URL`, `DEMO_MODE`, `NEXT_PUBLIC_FIREBASE_*`.
+```powershell
+npm install
+copy .env.example .env.local   # gere um PAYMENT_WEBHOOK_SECRET aleatório
+npm run emulators              # Auth 9099, Firestore 8080, interface 4000 (deixe aberto)
+npm run db:seed                # dados sintéticos no emulador
+npm run dev                    # http://localhost:3100
+```
 
-Para publicar de novo: `vercel deploy --prod`.
+Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 
-Ver `docs/PROGRESSO.md` para o que está verificado, simulado e pendente.
+| Papel | E-mail |
+|---|---|
+| Cliente | `ana@demo.laplace.test`, `bruno@demo.laplace.test` |
+| Recepção | `recepcao@demo.laplace.test` |
+| Financeiro | `financeiro@demo.laplace.test` |
+| Administração | `admin@demo.laplace.test` |
+
+## Qualidade e testes
+
+```powershell
+npm run typecheck   # TypeScript estrito
+npm run lint        # ESLint
+npm test            # 46 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm run build       # build de produção
+```
+
+Os testes de integração cobrem concorrência na reserva, ciclo de vida do pagamento, upgrades, cancelamento, isolamento entre clientes, regras do Firestore e entrada com Google.
+
+## Roteiro de demonstração
+
+1. **Início** (`/`): compare as três diárias (R$ 369, R$ 389, R$ 409, tabela v2 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +20 → +20 = 409 e os preços de impressão 3D.
+2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
+3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.
+4. Na revisão, tente bloquear sem aceitar a política (o erro aparece no campo). Aceite e bloqueie: começa a contagem de 10 minutos.
+5. **Gere a cobrança Pix** e use o **simulador do provedor**: teste *Recusar*, gere outra, *Aprovar*. A reserva só confirma pelo evento assinado. *Reenviar último evento* mostra a idempotência.
+6. Em outra reserva, clique em **Antecipar fim do bloqueio** e depois em **Simular pagamento tardio**: a vaga não volta, e a cobrança vai para conciliação.
+7. Numa reserva confirmada, faça **upgrade**: paga-se só a diferença com o preço da tabela da reserva.
+8. Entre como **recepção**: na agenda de hoje, confira equipamentos, registre entrada e saída. Em *Equipamentos e manutenção*, abra uma manutenção no OSC-01 e veja o aviso chegar à reserva afetada.
+9. Entre como **financeiro**: totais por situação, conciliação com *Solicitar estorno* e *Simular confirmação*, exportação CSV e o simulador de viabilidade (5 estações, 66 diárias a 60% de ocupação, custos de `docs/CUSTOS.md`).
+
+## Publicação e segurança
+
+Produção em **[laplaceengineeringclub.vercel.app](https://laplaceengineeringclub.vercel.app)**, com o projeto Firebase `laplace-engineering-club` (Firestore em `southamerica-east1`).
+
+- **Sem chave privada.** A Vercel troca o token OIDC de cada requisição por um token curto da conta de serviço `laplace-app`, por Workload Identity Federation. A troca é aceita só para este projeto e para o ambiente de produção. A conta tem apenas `datastore.user` e `firebaseauth.admin`.
+- **Banco fechado ao navegador.** As regras do Firestore negam qualquer acesso direto. Toda leitura e gravação passa pelo servidor.
+- **E-mails da conta pelo Firebase.** Confirmação de e-mail e redefinição de senha. A caixa simulada e as contas de demonstração existem só no emulador.
+- **Pagamentos simulados** (`DEMO_MODE=true`): nenhum valor é cobrado.
+- **Variáveis de produção:** `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `PAYMENT_WEBHOOK_SECRET` (sensível), `APP_URL`, `DEMO_MODE` e `NEXT_PUBLIC_FIREBASE_*`. Nenhum valor fica no repositório.
+- **Scripts administrativos:** `scripts/seed-catalogo.ts` (catálogo) e `scripts/definir-papel.ts` (papéis internos) usam o token do `gcloud` de quem executa.
+
+Para publicar uma nova versão: `vercel deploy --prod`.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/CUSTOS.md`](docs/CUSTOS.md) | Investimento, custos fixos e variáveis, cálculo das diárias e fontes |
+| [`docs/PROGRESSO.md`](docs/PROGRESSO.md) | O que está verificado, simulado e pendente |
+| [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) | Paleta, tipografia e componentes da marca |
+| [`docs/legado-postgres`](docs/legado-postgres) | Protótipo relacional anterior, mantido como referência |
+
+## Aviso
+
+Ambiente de demonstração com dados sintéticos. O espaço físico ainda não está em operação, e não há clientes, parcerias ou resultados comerciais reais. Programas licenciados (AutoCAD, Revit) não são anunciados.
+
+<div align="center">
+
+© 2026 Laplace Engineering Club. Todos os direitos reservados.
+
+</div>
