@@ -106,3 +106,16 @@ export function formatHours(opensAt: string, closesAt: string): string {
   const h = (t: string) => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h')
   return `${h(opensAt)} às ${h(closesAt)}`
 }
+
+/** Instante (ms) em que um horário local 'HH:MM' acontece numa data comercial do fuso informado. */
+export function zonedInstant(isoDate: string, time: string, timezone: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number]
+  const [hh, mm] = time.split(':').map(Number) as [number, number]
+  const guess = Date.UTC(y, m - 1, d, hh, mm)
+  // Diferença entre o relógio local do fuso e o UTC naquele instante.
+  const local = localParts(new Date(guess), timezone)
+  const [ly, lm, ld] = local.date.split('-').map(Number) as [number, number, number]
+  const [lh, lmin] = local.time.split(':').map(Number) as [number, number]
+  const offset = Date.UTC(ly, lm - 1, ld, lh, lmin) - guess
+  return guess - offset
+}

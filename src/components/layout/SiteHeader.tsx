@@ -3,7 +3,7 @@ import { LogOut } from 'lucide-react'
 import { logoutAction } from '@/app/(conta)/actions'
 import { Button } from '@/components/ui/button'
 import { MobileMenu } from './MobileMenu'
-import type { Role } from '@/server/db'
+import type { Role } from '@/server/roles'
 
 type Props = { user: { name: string; role: Role } | null }
 

@@ -1,36 +1,25 @@
-import pg from 'pg'
-import { migrate } from '../../scripts/migrate'
+import { initializeApp, deleteApp, type App } from 'firebase-admin/app'
+import { getFirestore, type Firestore } from 'firebase-admin/firestore'
 import { seed } from '../../scripts/seed'
 import type { SessionUser } from '@/server/auth/service'
 import { upcomingBookableDates, businessToday } from '@/domain/dates'
-import { setPool } from '@/server/db'
+import { db } from '@/server/firebase'
 
 export async function resetTestDb() {
-  const owner = process.env.DATABASE_TEST_OWNER_URL
-  if (!owner) throw new Error('DATABASE_TEST_OWNER_URL ausente (rode npm run db:init).')
-  await migrate(owner, { reset: true, quiet: true })
-  const s = await seed(owner, { quiet: true })
-  setPool(undefined)
-  return s
+  return seed({ quiet: true })
 }
 
-export function ownerPool() {
-  return new pg.Pool({ connectionString: process.env.DATABASE_TEST_OWNER_URL, max: 2 })
-}
-
-export function appPool() {
-  return new pg.Pool({ connectionString: process.env.DATABASE_TEST_URL, max: 3 })
+/** Segunda instância independente do Firestore: outra "sessão" disputando a mesma vaga. */
+export function secondStore(name: string): { store: Firestore; close: () => Promise<void> } {
+  const app: App = initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID }, name)
+  return { store: getFirestore(app), close: () => deleteApp(app) }
 }
 
 export async function userByEmail(email: string): Promise<SessionUser> {
-  const p = ownerPool()
-  try {
-    const { rows } = await p.query('SELECT * FROM users WHERE email = $1', [email])
-    const r = rows[0]
-    return { id: r.id, email: r.email, fullName: r.full_name, role: r.role, emailVerified: true, mfaRequired: r.mfa_required }
-  } finally {
-    await p.end()
-  }
+  const snap = await db().collection('users').where('email', '==', email).limit(1).get()
+  const d = snap.docs[0]!
+  const p = d.data()
+  return { id: d.id, email: p.email, fullName: p.fullName, role: p.role, emailVerified: true, mfaRequired: p.mfaRequired }
 }
 
 /** Datas úteis futuras (exclui hoje para não depender do horário de execução). */
@@ -40,11 +29,25 @@ export function futureDates(n: number): string[] {
   return upcomingBookableDates(now, n + 1).filter((d) => d > today).slice(0, n)
 }
 
-export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-  const p = ownerPool()
-  try {
-    return (await p.query(sql, params)).rows as T[]
-  } finally {
-    await p.end()
-  }
+export async function docs<T = Record<string, unknown>>(collection: string, ...where: [string, FirebaseFirestore.WhereFilterOp, unknown][]): Promise<(T & { _id: string })[]> {
+  let q: FirebaseFirestore.Query = db().collection(collection)
+  for (const [f, op, v] of where) q = q.where(f, op, v)
+  return (await q.get()).docs.map((d) => ({ _id: d.id, ...(d.data() as T) }))
+}
+
+/** Acesso como navegador (sem credencial de servidor) direto na API REST do emulador: as regras se aplicam. */
+export async function browserGet(pathInDb: string) {
+  const host = process.env.FIRESTORE_EMULATOR_HOST
+  const res = await fetch(`http://${host}/v1/projects/${process.env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${pathInDb}`)
+  return res.status
+}
+
+export async function browserPatch(pathInDb: string, fields: Record<string, unknown>) {
+  const host = process.env.FIRESTORE_EMULATOR_HOST
+  const res = await fetch(`http://${host}/v1/projects/${process.env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${pathInDb}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  })
+  return res.status
 }

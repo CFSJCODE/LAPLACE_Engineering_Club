@@ -1,31 +1,26 @@
 import 'server-only'
-import type { BusinessCalendar } from '@/domain/dates'
-import type { Tx } from './db'
+import { DEFAULT_CALENDAR, type BusinessCalendar } from '@/domain/dates'
+import { db } from './firebase'
+import { C } from './store'
 
 export const isDemoMode = () => process.env.DEMO_MODE === 'true'
 export const appUrl = () => process.env.APP_URL ?? 'http://localhost:3100'
 
 export type Settings = BusinessCalendar & { holdMinutes: number }
 
-export async function loadSettings(tx: Tx): Promise<Settings> {
-  const { rows } = await tx.query(
-    `SELECT timezone, to_char(opens_at, 'HH24:MI') AS opens_at, to_char(closes_at, 'HH24:MI') AS closes_at,
-            open_weekdays, hold_minutes, booking_horizon_days FROM business_settings`,
-  )
-  const r = rows[0]
-  if (!r) throw new Error('business_settings ausente: rode a carga de dados (npm run db:seed).')
+/** Expediente e regras operacionais (settings/business). Sem documento, valem os padrões do domínio. */
+export async function loadSettings(): Promise<Settings> {
+  const snap = await db().collection(C.settings).doc('business').get()
+  const d = snap.data() ?? {}
   return {
-    timezone: r.timezone,
-    opensAt: r.opens_at,
-    closesAt: r.closes_at,
-    openWeekdays: r.open_weekdays.map(Number),
-    horizonDays: r.booking_horizon_days,
-    holdMinutes: r.hold_minutes,
+    timezone: d.timezone ?? process.env.BUSINESS_TIMEZONE ?? DEFAULT_CALENDAR.timezone,
+    opensAt: d.opensAt ?? DEFAULT_CALENDAR.opensAt,
+    closesAt: d.closesAt ?? DEFAULT_CALENDAR.closesAt,
+    openWeekdays: d.openWeekdays ?? DEFAULT_CALENDAR.openWeekdays,
+    horizonDays: d.horizonDays ?? DEFAULT_CALENDAR.horizonDays,
+    holdMinutes: d.holdMinutes ?? Number(process.env.HOLD_MINUTES ?? 10),
   }
 }
 
-/** Relógio do banco: a mesma fonte usada para expirar bloqueios. */
-export async function dbNow(tx: Tx): Promise<Date> {
-  const { rows } = await tx.query('SELECT now() AS now')
-  return rows[0].now as Date
-}
+/** Relógio do servidor da aplicação: a mesma fonte usada para vencer bloqueios. */
+export const nowMs = () => Date.now()

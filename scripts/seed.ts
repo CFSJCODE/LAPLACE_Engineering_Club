@@ -1,10 +1,11 @@
-// Dados sintéticos e reproduzíveis para a demonstração. Datas relativas ao dia da execução.
-// Uso: tsx scripts/seed.ts [--test]
-// Recusa rodar fora de banco local ou sem DEMO_MODE=true.
+// Dados sintéticos e reproduzíveis para a demonstração, gravados no emulador do Firebase.
+// Uso: tsx scripts/seed.ts
+// Recusa rodar fora do emulador (FIRESTORE_EMULATOR_HOST e FIREBASE_AUTH_EMULATOR_HOST) ou sem DEMO_MODE=true.
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import pg from 'pg'
-import { hashPassword } from '../src/server/auth/password'
+import { initializeApp, getApps, deleteApp } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
+import { getAuth } from 'firebase-admin/auth'
 import { businessToday, upcomingBookableDates, addDays } from '../src/domain/dates'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -21,151 +22,151 @@ export const DEMO_USERS = [
 ] as const
 
 const SOFTWARE = ['KiCad', 'FreeCAD', 'LTspice', 'Python', 'Arduino IDE']
+const STATION_DESC = 'Workstation, monitor 27", bancada antiestática, ferro de solda, fonte e multímetro.'
 
-export async function seed(connectionString: string, opts: { quiet?: boolean; now?: Date } = {}) {
-  const url = new URL(connectionString)
-  if (!['127.0.0.1', 'localhost', '::1'].includes(url.hostname)) throw new Error('Carga de dados recusada: banco não é local.')
+const RESOURCES = [
+  { code: 'BC-01', type: 'estacao', name: 'Bancada 01', description: STATION_DESC, maxTier: 3, restrictions: '' },
+  { code: 'BC-02', type: 'estacao', name: 'Bancada 02', description: STATION_DESC, maxTier: 3, restrictions: '' },
+  { code: 'BC-03', type: 'estacao', name: 'Bancada 03', description: STATION_DESC.replace('27"', '24"'), maxTier: 3, restrictions: 'Sem exaustão dedicada: solda com fluxo sem chumbo apenas.' },
+  { code: 'PC-01', type: 'estacao', name: 'Projeto 01', description: 'Workstation e monitor 27" para modelagem e simulação. Sem bancada.', maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
+  { code: 'PC-02', type: 'estacao', name: 'Projeto 02', description: 'Workstation e monitor 24" para modelagem e simulação. Sem bancada.', maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
+  { code: 'OSC-01', type: 'osciloscopio', name: 'Osciloscópio 01', description: 'Osciloscópio digital de 4 canais (único da unidade, compartilhado entre as bancadas).', maxTier: null, restrictions: 'Uso exclusivo por diária.' },
+  { code: 'MIC-01', type: 'microscopio', name: 'Microscópio 01', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
+  { code: 'MIC-02', type: 'microscopio', name: 'Microscópio 02', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
+] as const
+const TYPE_NAME: Record<string, string> = { estacao: 'Estação', osciloscopio: 'Osciloscópio', microscopio: 'Microscópio' }
+
+function assertEmulator() {
+  const fs = process.env.FIRESTORE_EMULATOR_HOST
+  const au = process.env.FIREBASE_AUTH_EMULATOR_HOST
+  const local = (h?: string) => !!h && /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(h)
+  if (!local(fs) || !local(au)) throw new Error('Carga de dados recusada: só roda contra o emulador local do Firebase.')
   if (process.env.DEMO_MODE !== 'true') throw new Error('Carga de dados recusada: DEMO_MODE precisa ser true.')
+  return { fs: fs!, au: au! }
+}
+
+export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
+  const hosts = assertEmulator()
+  const projectId = process.env.FIREBASE_PROJECT_ID ?? 'demo-laplace'
+  if (!projectId.startsWith('demo-')) throw new Error('Carga de dados recusada: o projeto do emulador precisa começar com "demo-".')
   const log = (m: string) => !opts.quiet && console.log(m)
-  const client = new pg.Client({ connectionString })
-  await client.connect()
   const now = opts.now ?? new Date()
-  try {
-    await client.query('BEGIN')
-    await client.query(`TRUNCATE booking_alerts, refunds, reconciliation_cases, payment_events, charges, visits, allocations,
-      booking_upgrades, bookings, maintenance_windows, price_items, price_table_versions, cancellation_policies,
-      plan_requirements, resources, resource_types, plans, business_settings, demo_mailbox, audit_log,
-      auth_tokens, sessions, users RESTART IDENTITY CASCADE`)
-    await client.query('ALTER SEQUENCE booking_code_seq RESTART WITH 1001')
+  const t = now.getTime()
 
-    await client.query(`INSERT INTO business_settings DEFAULT VALUES`)
+  // Zera o emulador (endpoints exclusivos do emulador; não existem em produção).
+  await fetch(`http://${hosts.fs}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' })
+  await fetch(`http://${hosts.au}/emulator/v1/projects/${projectId}/accounts`, { method: 'DELETE' })
 
-    await client.query(
-      `INSERT INTO plans (code, name, tier, purpose, includes) VALUES
-        ('projeto', 'Projeto', 1, 'Planejar e modelar', $1),
-        ('bancada', 'Bancada', 2, 'Montar e testar', $2),
-        ('instrumentacao', 'Instrumentação', 3, 'Medir e inspecionar', $3)`,
-      [
-        ['Workstation', 'Monitor', 'Área de projeto', 'Programas autorizados da estação'],
-        ['Tudo de Projeto', 'Ferro de solda com suporte', 'Ferramentas manuais', 'Fonte de bancada', 'Multímetro'],
-        ['Tudo de Bancada', 'Osciloscópio reservado', 'Microscópio reservado'],
-      ],
-    )
-    await client.query(`INSERT INTO resource_types (code, name, is_station) VALUES
-      ('estacao', 'Estação', true), ('osciloscopio', 'Osciloscópio', false), ('microscopio', 'Microscópio', false)`)
-    await client.query(`INSERT INTO plan_requirements (plan_code, resource_type_code, quantity) VALUES
-      ('instrumentacao', 'osciloscopio', 1), ('instrumentacao', 'microscopio', 1)`)
+  const app = getApps().find((a) => a.name === 'seed') ?? initializeApp({ projectId }, 'seed')
+  const db = getFirestore(app)
+  const auth = getAuth(app)
+  const batch = db.batch()
 
-    const resources: [string, string, string, string, number | null, string][] = [
-      ['BC-01', 'estacao', 'Bancada 01', 'Workstation, monitor 27", bancada antiestática, ferro de solda, fonte e multímetro.', 3, ''],
-      ['BC-02', 'estacao', 'Bancada 02', 'Workstation, monitor 27", bancada antiestática, ferro de solda, fonte e multímetro.', 3, ''],
-      ['BC-03', 'estacao', 'Bancada 03', 'Workstation, monitor 24", bancada antiestática, ferro de solda, fonte e multímetro.', 3, 'Sem exaustão dedicada: solda com fluxo sem chumbo apenas.'],
-      ['PC-01', 'estacao', 'Projeto 01', 'Workstation e monitor 27" para modelagem e simulação. Sem bancada.', 1, 'Não comporta solda nem instrumentos.'],
-      ['PC-02', 'estacao', 'Projeto 02', 'Workstation e monitor 24" para modelagem e simulação. Sem bancada.', 1, 'Não comporta solda nem instrumentos.'],
-      ['OSC-01', 'osciloscopio', 'Osciloscópio 01', 'Osciloscópio digital de 4 canais (único da unidade, compartilhado entre as bancadas).', null, 'Uso exclusivo por diária.'],
-      ['MIC-01', 'microscopio', 'Microscópio 01', 'Microscópio estéreo para inspeção de solda.', null, ''],
-      ['MIC-02', 'microscopio', 'Microscópio 02', 'Microscópio estéreo para inspeção de solda.', null, ''],
-    ]
-    const ids: Record<string, string> = {}
-    for (const [code, type, name, description, tier, restrictions] of resources) {
-      const { rows } = await client.query(
-        `INSERT INTO resources (code, type_code, name, description, max_plan_tier, authorized_software, restrictions)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [code, type, name, description, tier, type === 'estacao' ? SOFTWARE : [], restrictions],
-      )
-      ids[code] = rows[0].id
-    }
-
-    const today = businessToday(now)
-    const open = upcomingBookableDates(now, 10)
-    const nextDay = open.find((d) => d > today) ?? addDays(today, 1)
-
-    // Recurso em manutenção (requisito da demonstração).
-    await client.query(
-      `INSERT INTO maintenance_windows (resource_id, starts_on, ends_on, reason) VALUES ($1, $2, $3, $4)`,
-      [ids['MIC-02'], today, addDays(today, 30), 'Troca da lâmpada de anel e recalibração'],
-    )
-
-    const { rows: pv } = await client.query(
-      `INSERT INTO price_table_versions (label, valid_from, note) VALUES
-         ('Hipóteses v1 · dez/2026', now() - interval '1 day', 'Valores de teste da proposta. Editáveis.') RETURNING id`,
-    )
-    await client.query(`INSERT INTO price_items (version_id, plan_code, amount_cents) VALUES
-      ($1, 'projeto', 6900), ($1, 'bancada', 10900), ($1, 'instrumentacao', 15900)`, [pv[0].id])
-
-    const { rows: pol } = await client.query(
-      `INSERT INTO cancellation_policies (version, summary, full_refund_hours_before, valid_from) VALUES
-        ('v1-demo', 'Política de demonstração: cancelando até 24 horas antes da abertura do dia, o valor é estornado integralmente. Depois disso, a diária não é reembolsada. Bloqueios não pagos podem ser cancelados a qualquer momento, sem custo.', 24, now() - interval '1 day')
-       RETURNING id`,
-    )
-
-    const hash = await hashPassword(DEMO_PASSWORD)
-    const users: Record<string, string> = {}
-    for (const u of DEMO_USERS) {
-      const { rows } = await client.query(
-        `INSERT INTO users (email, full_name, password_hash, role, email_verified_at, mfa_required, is_demo)
-         VALUES ($1, $2, $3, $4, now(), $5, true) RETURNING id`,
-        [u.email, u.name, hash, u.role, u.role === 'admin'],
-      )
-      users[u.key] = rows[0].id
-    }
-
-    // Reservas já confirmadas para a agenda: hoje (Bruno, BC-01 Bancada) e próximo dia útil (Bruno, PC-01 Projeto).
-    async function confirmed(customer: string, station: string, date: string, plan: string, cents: number) {
-      const { rows } = await client.query(
-        `INSERT INTO bookings (customer_id, station_id, business_date, plan_code, original_plan_code, price_version_id,
-                               base_amount_cents, status, hold_expires_at, policy_id, policy_accepted_at, confirmed_at, created_at)
-         VALUES ($1, $2, $3, $4, $4, $5, $6, 'confirmada', now() - interval '1 hour', $7, now() - interval '70 minutes',
-                 now() - interval '65 minutes', now() - interval '70 minutes')
-         RETURNING id, code`,
-        [customer, ids[station], date, plan, pv[0].id, cents, pol[0].id],
-      )
-      const b = rows[0]
-      await client.query(
-        `INSERT INTO allocations (booking_id, resource_id, business_date, status) VALUES ($1, $2, $3, 'ativa')`,
-        [b.id, ids[station], date],
-      )
-      const pcid = `sim_ch_seed_${b.code}`
-      const { rows: ch } = await client.query(
-        `INSERT INTO charges (booking_id, purpose, method, amount_cents, status, provider, provider_charge_id, idempotency_key,
-                              expires_at, paid_at, created_at)
-         VALUES ($1, 'diaria', 'pix', $2, 'paga', 'simulador', $3, $4, now() - interval '1 hour', now() - interval '65 minutes',
-                 now() - interval '69 minutes') RETURNING id`,
-        [b.id, cents, pcid, `diaria:${b.id}:1`],
-      )
-      await client.query(
-        `INSERT INTO payment_events (provider, provider_event_id, event_type, charge_id, payload, outcome, received_at)
-         VALUES ('simulador', $1, 'charge.paid', $2, $3, 'confirmada', now() - interval '65 minutes')`,
-        [`sim_evt_seed_${b.code}`, ch[0].id, JSON.stringify({ id: `sim_evt_seed_${b.code}`, type: 'charge.paid', data: { charge_id: pcid, amount_cents: cents, currency: 'BRL' } })],
-      )
-      await client.query(`INSERT INTO visits (booking_id) VALUES ($1)`, [b.id])
-      return b.code as string
-    }
-    const c1 = await confirmed(users.bruno!, 'BC-01', today, 'bancada', 10900)
-    const c2 = await confirmed(users.bruno!, 'PC-01', nextDay, 'projeto', 6900)
-
-    await client.query('COMMIT')
-    log(`Dados de demonstração carregados (hoje em BH: ${today}; próximo dia útil: ${nextDay}).`)
-    log(`Reservas confirmadas de exemplo: ${c1} (hoje, BC-01) e ${c2} (${nextDay}, PC-01).`)
-    log(`Contas de teste (senha de demonstração: ${DEMO_PASSWORD}):`)
-    for (const u of DEMO_USERS) log(`  ${u.role.padEnd(11)} ${u.email}`)
-    return { users, resources: ids, today, nextDay, priceVersionId: pv[0].id as string }
-  } catch (err) {
-    await client.query('ROLLBACK')
-    throw err
-  } finally {
-    await client.end()
+  batch.set(db.doc('settings/business'), { timezone: 'America/Sao_Paulo', opensAt: '09:00', closesAt: '18:00', openWeekdays: [1, 2, 3, 4, 5], horizonDays: 60, holdMinutes: Number(process.env.HOLD_MINUTES ?? 10) })
+  batch.set(db.doc('counters/bookings'), { next: 1001 })
+  const plans = [
+    { code: 'projeto', name: 'Projeto', tier: 1, purpose: 'Planejar e modelar', includes: ['Workstation', 'Monitor', 'Área de projeto', 'Programas autorizados da estação'], requirements: [] },
+    { code: 'bancada', name: 'Bancada', tier: 2, purpose: 'Montar e testar', includes: ['Tudo de Projeto', 'Ferro de solda com suporte', 'Ferramentas manuais', 'Fonte de bancada', 'Multímetro'], requirements: [] },
+    { code: 'instrumentacao', name: 'Instrumentação', tier: 3, purpose: 'Medir e inspecionar', includes: ['Tudo de Bancada', 'Osciloscópio reservado', 'Microscópio reservado'], requirements: [{ type: 'osciloscopio', quantity: 1 }, { type: 'microscopio', quantity: 1 }] },
+  ]
+  for (const p of plans) batch.set(db.doc(`plans/${p.code}`), p)
+  for (const r of RESOURCES) {
+    batch.set(db.doc(`resources/${r.code}`), {
+      ...r,
+      typeName: TYPE_NAME[r.type],
+      isStation: r.type === 'estacao',
+      software: r.type === 'estacao' ? SOFTWARE : [],
+      active: true,
+    })
   }
+  const pvId = 'v1-2026-12'
+  batch.set(db.doc(`priceVersions/${pvId}`), { label: 'Hipóteses v1 · dez/2026', validFrom: t - 86_400_000, note: 'Valores de teste da proposta. Editáveis.', prices: { projeto: 6900, bancada: 10900, instrumentacao: 15900 } })
+  const policy = {
+    version: 'v1-demo',
+    summary: 'Política de demonstração: cancelando até 24 horas antes da abertura do dia, o valor é estornado integralmente. Depois disso, a diária não é reembolsada. Bloqueios não pagos podem ser cancelados a qualquer momento, sem custo.',
+    fullRefundHoursBefore: 24,
+    validFrom: t - 86_400_000,
+  }
+  batch.set(db.doc('policies/v1-demo'), policy)
+
+  const today = businessToday(now)
+  const open = upcomingBookableDates(now, 10)
+  const nextDay = open.find((d) => d > today) ?? addDays(today, 1)
+  // Recurso em manutenção (requisito da demonstração).
+  batch.set(db.collection('maintenance').doc(), { resourceCode: 'MIC-02', startsOn: today, endsOn: addDays(today, 30), reason: 'Troca da lâmpada de anel e recalibração', closedAt: null, createdBy: 'seed', createdAt: t })
+
+  const users: Record<string, string> = {}
+  for (const u of DEMO_USERS) {
+    const rec = await auth.createUser({ email: u.email, password: DEMO_PASSWORD, displayName: u.name, emailVerified: true })
+    users[u.key] = rec.uid
+    batch.set(db.doc(`users/${rec.uid}`), { email: u.email, fullName: u.name, role: u.role, emailVerified: true, mfaRequired: u.role === 'admin', createdAt: t, isDemo: true })
+  }
+
+  // Reservas confirmadas para a agenda: hoje (Bruno, BC-01 Bancada) e próximo dia útil (Bruno, PC-01 Projeto).
+  let seq = 1001
+  function confirmed(station: (typeof RESOURCES)[number], date: string, plan: 'projeto' | 'bancada', cents: number) {
+    const ref = db.collection('bookings').doc()
+    const code = `LAP-${seq++}`
+    const chargeId = `sim_ch_seed_${code}`
+    batch.set(ref, {
+      id: ref.id,
+      code,
+      customerId: users.bruno,
+      customerName: 'Bruno Demonstração',
+      customerEmail: 'bruno@demo.laplace.test',
+      stationCode: station.code,
+      stationName: station.name,
+      stationMaxTier: station.maxTier,
+      date,
+      plan,
+      originalPlan: plan,
+      priceVersionId: pvId,
+      priceVersionLabel: 'Hipóteses v1 · dez/2026',
+      baseAmount: cents,
+      status: 'confirmada',
+      holdExpiresAt: t - 3_600_000,
+      createdAt: t - 4_200_000,
+      updatedAt: t - 3_900_000,
+      confirmedAt: t - 3_900_000,
+      cancelledAt: null,
+      cancelReason: null,
+      maintenanceAlert: false,
+      policy: { id: 'v1-demo', version: policy.version, summary: policy.summary, fullRefundHoursBefore: 24 },
+      policyAcceptedAt: t - 4_200_000,
+      requestKey: null,
+      resources: [{ code: station.code, name: station.name, type: 'estacao', status: 'ativa', upgradeId: null }],
+      visit: { status: 'agendada', equipmentCheckedAt: null, equipmentCheckedBy: null, checkedInAt: null, checkedInBy: null, checkedOutAt: null, checkedOutBy: null, notes: null },
+    })
+    batch.set(db.doc(`allocations/${station.code}__${date}`), { resourceCode: station.code, resourceType: 'estacao', date, bookingId: ref.id, upgradeId: null, status: 'ativa', expiresAt: null })
+    batch.set(db.doc(`customerDays/${users.bruno}__${date}`), { bookingId: ref.id, customerId: users.bruno, date })
+    batch.set(db.doc(`charges/${chargeId}`), {
+      id: chargeId, bookingId: ref.id, bookingCode: code, customerId: users.bruno, customerName: 'Bruno Demonstração', businessDate: date,
+      upgradeId: null, purpose: 'diaria', method: 'pix', amount: cents, currency: 'BRL', provider: 'simulador', idempotencyKey: `diaria:${ref.id}:1`,
+      status: 'paga', createdAt: t - 4_140_000, updatedAt: t - 3_900_000, paidAt: t - 3_900_000, expiresAt: t - 3_600_000,
+    })
+    const evId = `sim_evt_seed_${code}`
+    batch.set(db.doc(`paymentEvents/simulador__${evId}`), {
+      provider: 'simulador', eventId: evId, type: 'charge.paid', outcome: 'confirmada', chargeId, bookingCode: code, receivedAt: t - 3_900_000,
+      payload: JSON.stringify({ id: evId, type: 'charge.paid', data: { charge_id: chargeId, amount_cents: cents, currency: 'BRL' } }),
+    })
+    return code
+  }
+  const c1 = confirmed(RESOURCES[0], today, 'bancada', 10900)
+  const c2 = confirmed(RESOURCES[3], nextDay, 'projeto', 6900)
+  batch.set(db.doc('counters/bookings'), { next: seq })
+  await batch.commit()
+
+  log(`Dados de demonstração carregados no emulador (hoje: ${today}; próximo dia útil: ${nextDay}).`)
+  log(`Reservas confirmadas de exemplo: ${c1} (hoje, BC-01) e ${c2} (${nextDay}, PC-01).`)
+  log(`Contas de teste (senha de demonstração: ${DEMO_PASSWORD}):`)
+  for (const u of DEMO_USERS) log(`  ${u.role.padEnd(11)} ${u.email}`)
+  await deleteApp(app)
+  return { users, today, nextDay, priceVersionId: pvId }
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)
 if (isMain) {
-  const url = process.argv.includes('--test') ? process.env.DATABASE_TEST_OWNER_URL : process.env.DATABASE_OWNER_URL
-  if (!url) {
-    console.error('Defina DATABASE_OWNER_URL (rode `npm run db:init`).')
-    process.exit(1)
-  }
-  seed(url).catch((err) => {
+  seed().catch((err) => {
     console.error(err.message)
     process.exit(1)
   })

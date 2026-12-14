@@ -1,15 +1,20 @@
 import 'server-only'
 import { z } from 'zod'
-import { withTx, audit, pgCode, UNIQUE_VIOLATION, type Role, type Tx } from '../db'
+import { adminAuth, db, usingEmulator } from '../firebase'
+import { C, audit } from '../store'
+import type { Role } from '../roles'
 import { DomainError } from '@/domain/errors'
 import { appUrl } from '../config'
-import { hashPassword, verifyPassword, dummyHash, newToken, tokenHash, passwordProblem } from './password'
+import { newToken, tokenHash, passwordProblem } from './password'
 import { sendMail } from '../mail'
 
-// Serviço de identidade local. Interface pensada para ser trocada pelo Supabase Auth:
-// cadastro, verificação de e-mail, entrada, recuperação de acesso e encerramento de sessão.
+// Identidade pelo Firebase Auth. O navegador nunca recebe o token do Firebase: o servidor
+// confere a senha, troca o token por um cookie de sessão httpOnly e lê o papel do perfil no Firestore.
+// Os links de verificação e de redefinição são do próprio app (token aleatório, guardado só como hash),
+// para que a caixa de e-mails simulada da demonstração mostre exatamente o que o cliente receberia.
 
-export const SESSION_DAYS = 7
+export type { Role }
+export const SESSION_DAYS = 5
 const VERIFY_HOURS = 24
 const RESET_MINUTES = 30
 const MAX_FAILED_LOGINS = 5
@@ -23,6 +28,8 @@ export type SessionUser = {
   emailVerified: boolean
   mfaRequired: boolean
 }
+
+export type UserProfile = Omit<SessionUser, 'id'> & { createdAt: number }
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email({ message: 'Informe um e-mail válido.' }))
 
@@ -40,173 +47,178 @@ function safeNext(next: string | null | undefined): string {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/minhas-reservas'
 }
 
-async function issueToken(tx: Tx, userId: string, kind: 'verificar_email' | 'redefinir_senha', minutes: number) {
+type TokenKind = 'verificar_email' | 'redefinir_senha'
+
+/** Emite um token de uso único. Só o hash vai para o banco; o token em si só existe no e-mail. */
+async function issueToken(userId: string, kind: TokenKind, minutes: number) {
   const token = newToken()
-  await tx.query(
-    `UPDATE auth_tokens SET used_at = now() WHERE user_id = $1 AND kind = $2 AND used_at IS NULL`,
-    [userId, kind],
-  )
-  await tx.query(
-    `INSERT INTO auth_tokens (user_id, kind, token_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
-    [userId, kind, tokenHash(token), minutes],
-  )
+  const old = await db().collection('authTokens').where('userId', '==', userId).where('kind', '==', kind).where('usedAt', '==', null).get()
+  const batch = db().batch()
+  for (const d of old.docs) batch.update(d.ref, { usedAt: Date.now() })
+  batch.set(db().collection('authTokens').doc(tokenHash(token)), { userId, kind, expiresAt: Date.now() + minutes * 60_000, usedAt: null })
+  await batch.commit()
   return token
 }
 
-export async function registerUser(input: z.input<typeof registerSchema>, next?: string | null) {
-  const data = registerSchema.parse(input)
-  const passwordHash = await hashPassword(data.password)
-  return withTx({ kind: 'sistema' }, async (tx) => {
-    let userId: string
-    try {
-      const { rows } = await tx.query(
-        `INSERT INTO users (email, full_name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-        [data.email, data.fullName, passwordHash],
-      )
-      userId = rows[0].id
-    } catch (err) {
-      if (pgCode(err) === UNIQUE_VIOLATION) {
-        throw new DomainError('ENTRADA_INVALIDA', 'Já existe uma conta com este e-mail. Entre ou recupere o acesso.', { field: 'email' })
-      }
-      throw err
-    }
-    const token = await issueToken(tx, userId, 'verificar_email', VERIFY_HOURS * 60)
-    const link = `${appUrl()}/verificar-email?token=${token}&next=${encodeURIComponent(safeNext(next))}`
-    await sendMail(tx, {
-      to: data.email,
-      subject: 'Confirme seu e-mail na Laplace',
-      body: `Olá, ${data.fullName}. Confirme seu e-mail para concluir reservas. O link vale por ${VERIFY_HOURS} horas.`,
-      actionUrl: link,
-    })
-    await audit(tx, { actorId: userId, actorRole: 'cliente', action: 'conta_criada', entity: 'users', entityId: userId })
-    return { userId }
+/** Consome o token numa transação: dois cliques no mesmo link não valem duas vezes. */
+async function consumeToken(token: string, kind: TokenKind): Promise<string | null> {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null
+  const ref = db().collection('authTokens').doc(tokenHash(token))
+  return db().runTransaction(async (tx) => {
+    const t = (await tx.get(ref)).data()
+    if (!t || t.kind !== kind || t.usedAt !== null || t.expiresAt <= Date.now()) return null
+    tx.update(ref, { usedAt: Date.now() })
+    return t.userId as string
   })
 }
 
+const authCode = (err: unknown) => (typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : '')
+
+export async function registerUser(input: z.input<typeof registerSchema>, next?: string | null) {
+  const data = registerSchema.parse(input)
+  let uid: string
+  try {
+    uid = (await adminAuth().createUser({ email: data.email, password: data.password, displayName: data.fullName, emailVerified: false })).uid
+  } catch (err) {
+    if (authCode(err) === 'auth/email-already-exists') {
+      throw new DomainError('ENTRADA_INVALIDA', 'Já existe uma conta com este e-mail. Entre ou recupere o acesso.', { field: 'email' })
+    }
+    throw err
+  }
+  const profile: UserProfile = { email: data.email, fullName: data.fullName, role: 'cliente', emailVerified: false, mfaRequired: false, createdAt: Date.now() }
+  await db().collection(C.users).doc(uid).set(profile)
+  const token = await issueToken(uid, 'verificar_email', VERIFY_HOURS * 60)
+  await sendMail({
+    to: data.email,
+    subject: 'Confirme seu e-mail na Laplace',
+    body: `Olá, ${data.fullName}. Confirme seu e-mail para concluir reservas. O link vale por ${VERIFY_HOURS} horas.`,
+    actionUrl: `${appUrl()}/verificar-email?token=${token}&next=${encodeURIComponent(safeNext(next))}`,
+  })
+  await audit({ actorId: uid, actorRole: 'cliente', action: 'conta_criada', entity: 'users', entityId: uid })
+  return { userId: uid }
+}
+
 export async function resendVerification(userId: string, next?: string | null) {
-  return withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows } = await tx.query('SELECT email, full_name, email_verified_at FROM users WHERE id = $1', [userId])
-    const u = rows[0]
-    if (!u || u.email_verified_at) return
-    const token = await issueToken(tx, userId, 'verificar_email', VERIFY_HOURS * 60)
-    await sendMail(tx, {
-      to: u.email,
-      subject: 'Confirme seu e-mail na Laplace',
-      body: `Olá, ${u.full_name}. Use o link abaixo para confirmar seu e-mail.`,
-      actionUrl: `${appUrl()}/verificar-email?token=${token}&next=${encodeURIComponent(safeNext(next))}`,
-    })
+  const u = (await db().collection(C.users).doc(userId).get()).data() as UserProfile | undefined
+  if (!u || u.emailVerified) return
+  const token = await issueToken(userId, 'verificar_email', VERIFY_HOURS * 60)
+  await sendMail({
+    to: u.email,
+    subject: 'Confirme seu e-mail na Laplace',
+    body: `Olá, ${u.fullName}. Use o link abaixo para confirmar seu e-mail.`,
+    actionUrl: `${appUrl()}/verificar-email?token=${token}&next=${encodeURIComponent(safeNext(next))}`,
   })
 }
 
 export async function verifyEmail(token: string): Promise<{ ok: boolean }> {
-  return withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows } = await tx.query(
-      `UPDATE auth_tokens SET used_at = now()
-        WHERE token_hash = $1 AND kind = 'verificar_email' AND used_at IS NULL AND expires_at > now()
-        RETURNING user_id`,
-      [tokenHash(token)],
-    )
-    if (!rows[0]) return { ok: false }
-    await tx.query('UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [rows[0].user_id])
-    await audit(tx, { actorId: rows[0].user_id, actorRole: 'cliente', action: 'email_verificado', entity: 'users', entityId: rows[0].user_id })
-    return { ok: true }
-  })
+  const uid = await consumeToken(token, 'verificar_email')
+  if (!uid) return { ok: false }
+  await adminAuth().updateUser(uid, { emailVerified: true })
+  await db().collection(C.users).doc(uid).update({ emailVerified: true })
+  await audit({ actorId: uid, actorRole: 'cliente', action: 'email_verificado', entity: 'users', entityId: uid })
+  return { ok: true }
 }
 
-export async function login(emailRaw: string, password: string, userAgent?: string | null) {
+/** Confere a senha no Firebase Auth (API REST de identidade; no emulador, a do emulador). */
+async function signInWithPassword(email: string, password: string): Promise<{ idToken: string; uid: string } | null> {
+  const key = process.env.FIREBASE_WEB_API_KEY ?? 'demo-key'
+  const host = usingEmulator() && process.env.FIREBASE_AUTH_EMULATOR_HOST
+    ? `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com`
+    : 'https://identitytoolkit.googleapis.com'
+  const res = await fetch(`${host}/v1/accounts:signInWithPassword?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+    cache: 'no-store',
+  })
+  if (res.ok) {
+    const j = (await res.json()) as { idToken: string; localId: string }
+    return { idToken: j.idToken, uid: j.localId }
+  }
+  const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+  const msg = j.error?.message ?? ''
+  if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|USER_DISABLED|INVALID_EMAIL/.test(msg)) return null
+  if (/TOO_MANY_ATTEMPTS/.test(msg)) throw new DomainError('LIMITE_DE_TENTATIVAS', 'Muitas tentativas. Aguarde alguns minutos ou recupere o acesso.')
+  throw new Error(`Falha no serviço de identidade (${res.status}).`)
+}
+
+export async function login(emailRaw: string, password: string, _userAgent?: string | null) {
   const email = emailSchema.safeParse(emailRaw)
   const generic = new DomainError('NAO_AUTENTICADO', 'E-mail ou senha incorretos.')
   if (!email.success || !password) throw generic
-  // A falha precisa ser gravada (limite de tentativas), então a transação termina antes do erro.
-  const result = await withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows: fails } = await tx.query(
-      `SELECT count(*)::int AS n FROM audit_log
-        WHERE action = 'entrada_recusada' AND data->>'email' = $1 AND created_at > now() - make_interval(mins => $2)`,
-      [email.data, FAILED_WINDOW_MINUTES],
-    )
-    if (fails[0].n >= MAX_FAILED_LOGINS) return { kind: 'limite' as const }
-    const { rows } = await tx.query('SELECT id, password_hash, role FROM users WHERE email = $1', [email.data])
-    const u = rows[0]
-    const ok = await verifyPassword(password, u?.password_hash ?? (await dummyHash()))
-    if (!u || !ok) {
-      await audit(tx, { actorId: u?.id ?? null, actorRole: 'anonimo', action: 'entrada_recusada', entity: 'users', data: { email: email.data } })
-      return { kind: 'recusada' as const }
-    }
-    const token = newToken()
-    await tx.query(
-      `INSERT INTO sessions (user_id, token_hash, expires_at, user_agent) VALUES ($1, $2, now() + make_interval(days => $3), $4)`,
-      [u.id, tokenHash(token), SESSION_DAYS, userAgent?.slice(0, 200) ?? null],
-    )
-    await audit(tx, { actorId: u.id, actorRole: u.role, action: 'entrada', entity: 'sessions' })
-    return { kind: 'ok' as const, token }
-  })
-  if (result.kind === 'limite') {
+
+  const failRef = db().collection(C.loginFailures).doc(tokenHash(email.data))
+  const fails = (await failRef.get()).data() as { attempts: number[] } | undefined
+  const recent = (fails?.attempts ?? []).filter((t) => t > Date.now() - FAILED_WINDOW_MINUTES * 60_000)
+  if (recent.length >= MAX_FAILED_LOGINS) {
     throw new DomainError('LIMITE_DE_TENTATIVAS', `Muitas tentativas. Aguarde ${FAILED_WINDOW_MINUTES} minutos ou recupere o acesso.`)
   }
-  if (result.kind === 'recusada') throw generic
-  return { token: result.token }
+
+  const signed = await signInWithPassword(email.data, password)
+  if (!signed) {
+    await failRef.set({ attempts: [...recent, Date.now()] })
+    await audit({ actorId: null, actorRole: 'anonimo', action: 'entrada_recusada', entity: 'users', data: { emailHash: failRef.id.slice(0, 12) } })
+    throw generic
+  }
+  await failRef.delete()
+  const cookie = await adminAuth().createSessionCookie(signed.idToken, { expiresIn: SESSION_DAYS * 24 * 3600 * 1000 })
+  await audit({ actorId: signed.uid, actorRole: 'cliente', action: 'entrada', entity: 'sessions' })
+  return { token: cookie }
 }
 
-export async function sessionUser(token: string | undefined | null): Promise<SessionUser | null> {
-  if (!token) return null
-  return withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows } = await tx.query(
-      `SELECT u.id, u.email, u.full_name, u.role, u.email_verified_at IS NOT NULL AS verified, u.mfa_required
-         FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
-      [tokenHash(token)],
-    )
-    const r = rows[0]
-    return r
-      ? { id: r.id, email: r.email, fullName: r.full_name, role: r.role, emailVerified: r.verified, mfaRequired: r.mfa_required }
-      : null
-  })
+/** Valida o cookie (inclusive revogação) e lê o papel no perfil: o papel nunca vem do navegador. */
+export async function sessionUser(cookie: string | undefined | null): Promise<SessionUser | null> {
+  if (!cookie) return null
+  try {
+    const decoded = await adminAuth().verifySessionCookie(cookie, true)
+    const p = (await db().collection(C.users).doc(decoded.uid).get()).data() as UserProfile | undefined
+    if (!p) return null
+    return { id: decoded.uid, email: p.email, fullName: p.fullName, role: p.role, emailVerified: p.emailVerified, mfaRequired: p.mfaRequired }
+  } catch {
+    return null
+  }
 }
 
-export async function logout(token: string | undefined | null) {
-  if (!token) return
-  await withTx({ kind: 'sistema' }, (tx) =>
-    tx.query('UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL', [tokenHash(token)]),
-  )
+/** Encerra a sessão revogando os tokens da conta: o cookie deixa de valer mesmo se for copiado. */
+export async function logout(cookie: string | undefined | null) {
+  if (!cookie) return
+  try {
+    const decoded = await adminAuth().verifySessionCookie(cookie)
+    await adminAuth().revokeRefreshTokens(decoded.uid)
+  } catch {
+    // Cookie já inválido: nada a revogar.
+  }
 }
 
 /** Sempre responde igual, exista ou não a conta (não revela e-mails cadastrados). */
 export async function requestPasswordReset(emailRaw: string) {
   const email = emailSchema.safeParse(emailRaw)
   if (!email.success) return
-  await withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows } = await tx.query('SELECT id, full_name FROM users WHERE email = $1', [email.data])
-    const u = rows[0]
-    if (!u) return
-    const token = await issueToken(tx, u.id, 'redefinir_senha', RESET_MINUTES)
-    await sendMail(tx, {
-      to: email.data,
-      subject: 'Redefinição de senha da Laplace',
-      body: `Olá, ${u.full_name}. Recebemos um pedido para redefinir sua senha. O link vale por ${RESET_MINUTES} minutos. Se não foi você, ignore esta mensagem.`,
-      actionUrl: `${appUrl()}/redefinir-senha?token=${token}`,
-    })
-    await audit(tx, { actorId: u.id, actorRole: 'cliente', action: 'recuperacao_solicitada', entity: 'users', entityId: u.id })
+  const snap = await db().collection(C.users).where('email', '==', email.data).limit(1).get()
+  const doc = snap.docs[0]
+  if (!doc) return
+  const u = doc.data() as UserProfile
+  const token = await issueToken(doc.id, 'redefinir_senha', RESET_MINUTES)
+  await sendMail({
+    to: email.data,
+    subject: 'Redefinição de senha da Laplace',
+    body: `Olá, ${u.fullName}. Recebemos um pedido para redefinir sua senha. O link vale por ${RESET_MINUTES} minutos. Se não foi você, ignore esta mensagem.`,
+    actionUrl: `${appUrl()}/redefinir-senha?token=${token}`,
   })
+  await audit({ actorId: doc.id, actorRole: 'cliente', action: 'recuperacao_solicitada', entity: 'users', entityId: doc.id })
 }
 
 export async function resetPassword(token: string, newPassword: string) {
   const problem = passwordProblem(newPassword)
   if (problem) throw new DomainError('ENTRADA_INVALIDA', problem, { field: 'password' })
-  const hash = await hashPassword(newPassword)
-  return withTx({ kind: 'sistema' }, async (tx) => {
-    const { rows } = await tx.query(
-      `UPDATE auth_tokens SET used_at = now()
-        WHERE token_hash = $1 AND kind = 'redefinir_senha' AND used_at IS NULL AND expires_at > now()
-        RETURNING user_id`,
-      [tokenHash(token)],
-    )
-    const userId = rows[0]?.user_id
-    if (!userId) throw new DomainError('ENTRADA_INVALIDA', 'Link inválido ou expirado. Solicite um novo.')
-    // Redefinir pelo e-mail também comprova a posse da caixa.
-    await tx.query('UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [userId, hash])
-    await tx.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId])
-    await audit(tx, { actorId: userId, actorRole: 'cliente', action: 'senha_redefinida', entity: 'users', entityId: userId })
-  })
+  const uid = await consumeToken(token, 'redefinir_senha')
+  if (!uid) throw new DomainError('ENTRADA_INVALIDA', 'Link inválido ou expirado. Solicite um novo.')
+  // Redefinir pelo e-mail também comprova a posse da caixa. Sessões antigas deixam de valer.
+  await adminAuth().updateUser(uid, { password: newPassword, emailVerified: true })
+  await adminAuth().revokeRefreshTokens(uid)
+  await db().collection(C.users).doc(uid).update({ emailVerified: true })
+  await db().collection(C.loginFailures).doc(tokenHash((await adminAuth().getUser(uid)).email ?? '')).delete()
+  await audit({ actorId: uid, actorRole: 'cliente', action: 'senha_redefinida', entity: 'users', entityId: uid })
 }
 
 export { safeNext }

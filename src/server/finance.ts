@@ -1,12 +1,15 @@
 import 'server-only'
-import { withTx, audit } from './db'
+import { db } from './firebase'
+import { C, auditTx, audit, assertTransition } from './store'
+import { nowMs } from './config'
+import { releaseExpiredHolds } from './sweeper'
 import type { SessionUser } from './auth/service'
+import type { BookingDoc, ChargeDoc } from './model'
 import { requireStaff } from './operations'
+import { getPaymentProvider } from './payments/provider'
 import { DomainError } from '@/domain/errors'
 import { isIsoDate } from '@/domain/dates'
 import type { ChargeStatus, BookingStatus } from '@/domain/states'
-
-const ctx = (u: SessionUser) => ({ kind: 'usuario' as const, userId: u.id, role: u.role })
 
 export type ChargeRow = {
   id: string
@@ -34,6 +37,10 @@ export type FinanceOverview = {
   cases: { id: string; chargeId: string; bookingCode: string; reason: string; details: string; status: string; createdAt: string }[]
 }
 
+const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null)
+const LIVE: BookingStatus[] = ['aguardando_pagamento', 'confirmada', 'em_uso']
+const SOLD: BookingStatus[] = ['confirmada', 'em_uso', 'concluida']
+
 /**
  * Faturado = diárias e upgrades confirmados (venda). Recebido = cobranças pagas (caixa).
  * A receber = cobranças pendentes de reservas vivas. Conciliação e estornos aparecem à parte.
@@ -42,100 +49,102 @@ export type FinanceOverview = {
 export async function financeOverview(user: SessionUser, from: string, to: string, status?: string | null): Promise<FinanceOverview> {
   requireStaff(user, ['financeiro'])
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw new DomainError('DATA_INVALIDA', 'Período inválido.')
-  return withTx(ctx(user), async (tx) => {
-    await tx.query('SELECT app.release_expired_holds()')
-    const { rows } = await tx.query(
-      `SELECT c.*, b.code AS booking_code, b.status AS booking_status, b.business_date, u.full_name,
-              (SELECT json_agg(json_build_object('id', e.provider_event_id, 'type', e.event_type, 'outcome', e.outcome,
-                                                 'receivedAt', e.received_at) ORDER BY e.received_at)
-                 FROM payment_events e WHERE e.charge_id = c.id) AS events,
-              (SELECT count(*) FROM reconciliation_cases r WHERE r.charge_id = c.id AND r.status = 'aberto')::int AS open_cases
-         FROM charges c JOIN bookings b ON b.id = c.booking_id JOIN users u ON u.id = b.customer_id
-        WHERE b.business_date BETWEEN $1 AND $2 AND ($3::text IS NULL OR c.status = $3)
-        ORDER BY c.created_at DESC`,
-      [from, to, status || null],
-    )
-    const charges: ChargeRow[] = rows.map((c) => ({
+  await releaseExpiredHolds()
+  const [chargeSnap, caseSnap] = await Promise.all([
+    db().collection(C.charges).where('businessDate', '>=', from).where('businessDate', '<=', to).get(),
+    db().collection(C.cases).orderBy('createdAt', 'desc').limit(50).get(),
+  ])
+  const all = chargeSnap.docs.map((d) => d.data() as ChargeDoc)
+  const bookingIds = [...new Set(all.map((c) => c.bookingId))]
+  const bookings = new Map<string, BookingDoc>()
+  for (let i = 0; i < bookingIds.length; i += 100) {
+    const refs = bookingIds.slice(i, i + 100).map((id) => db().collection(C.bookings).doc(id))
+    for (const s of await db().getAll(...refs)) if (s.exists) bookings.set(s.id, s.data() as BookingDoc)
+  }
+  const events = new Map<string, ChargeRow['events']>()
+  if (all.length) {
+    const ids = all.map((c) => c.id)
+    for (let i = 0; i < ids.length; i += 30) {
+      const ev = await db().collection(C.paymentEvents).where('chargeId', 'in', ids.slice(i, i + 30)).get()
+      for (const e of ev.docs) {
+        const list = events.get(e.get('chargeId')) ?? []
+        list.push({ id: e.get('eventId'), type: e.get('type'), outcome: e.get('outcome'), receivedAt: new Date(e.get('receivedAt') as number).toISOString() })
+        events.set(e.get('chargeId'), list)
+      }
+    }
+  }
+  const cases = caseSnap.docs.map((d) => ({ id: d.id, ...(d.data() as { chargeId: string; bookingCode: string; reason: string; details: string; status: string; createdAt: number }) }))
+  const openByCharge = new Map<string, number>()
+  for (const c of cases) if (c.status === 'aberto') openByCharge.set(c.chargeId, (openByCharge.get(c.chargeId) ?? 0) + 1)
+
+  const totals = { faturado: 0, recebido: 0, aReceber: 0, emConciliacao: 0, estornosPendentes: 0, estornado: 0 }
+  for (const c of all) {
+    const bs = bookings.get(c.bookingId)?.status
+    if (['paga', 'estorno_pendente'].includes(c.status) && bs && SOLD.includes(bs)) totals.faturado += c.amount
+    if (['paga', 'estorno_pendente', 'em_conciliacao'].includes(c.status)) totals.recebido += c.amount
+    if (c.status === 'pendente' && bs && LIVE.includes(bs)) totals.aReceber += c.amount
+    if (c.status === 'em_conciliacao') totals.emConciliacao += c.amount
+    if (c.status === 'estorno_pendente') totals.estornosPendentes += c.amount
+    if (c.status === 'estornada') totals.estornado += c.amount
+  }
+
+  const charges: ChargeRow[] = all
+    .filter((c) => !status || c.status === status)
+    .sort((a, z) => z.createdAt - a.createdAt)
+    .map((c) => ({
       id: c.id,
-      providerChargeId: c.provider_charge_id,
+      providerChargeId: c.id,
       purpose: c.purpose,
       method: c.method,
-      amount: c.amount_cents,
+      amount: c.amount,
       status: c.status,
-      createdAt: c.created_at.toISOString(),
-      paidAt: c.paid_at ? c.paid_at.toISOString() : null,
-      bookingId: c.booking_id,
-      bookingCode: c.booking_code,
-      bookingStatus: c.booking_status,
-      businessDate: c.business_date,
-      customerName: c.full_name,
-      events: c.events ?? [],
-      openCases: c.open_cases,
+      createdAt: new Date(c.createdAt).toISOString(),
+      paidAt: iso(c.paidAt),
+      bookingId: c.bookingId,
+      bookingCode: c.bookingCode,
+      bookingStatus: bookings.get(c.bookingId)?.status ?? 'expirada',
+      businessDate: c.businessDate,
+      customerName: c.customerName,
+      events: (events.get(c.id) ?? []).sort((a, z) => a.receivedAt.localeCompare(z.receivedAt)),
+      openCases: openByCharge.get(c.id) ?? 0,
     }))
-    const { rows: t } = await tx.query(
-      `SELECT
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status IN ('paga', 'estorno_pendente')
-                                               AND b.status IN ('confirmada', 'em_uso', 'concluida')), 0)::int AS faturado,
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status IN ('paga', 'estorno_pendente', 'em_conciliacao')), 0)::int AS recebido,
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status = 'pendente' AND b.status IN ('aguardando_pagamento', 'confirmada', 'em_uso')), 0)::int AS a_receber,
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status = 'em_conciliacao'), 0)::int AS em_conciliacao,
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status = 'estorno_pendente'), 0)::int AS estornos_pendentes,
-         coalesce(sum(c.amount_cents) FILTER (WHERE c.status = 'estornada'), 0)::int AS estornado
-       FROM charges c JOIN bookings b ON b.id = c.booking_id
-      WHERE b.business_date BETWEEN $1 AND $2`,
-      [from, to],
-    )
-    const { rows: cs } = await tx.query(
-      `SELECT r.*, b.code AS booking_code FROM reconciliation_cases r JOIN charges c ON c.id = r.charge_id
-         JOIN bookings b ON b.id = c.booking_id
-        ORDER BY r.status = 'resolvido', r.created_at DESC LIMIT 50`,
-    )
-    const tt = t[0]
-    return {
-      from,
-      to,
-      totals: {
-        faturado: tt.faturado,
-        recebido: tt.recebido,
-        aReceber: tt.a_receber,
-        emConciliacao: tt.em_conciliacao,
-        estornosPendentes: tt.estornos_pendentes,
-        estornado: tt.estornado,
-      },
-      charges,
-      cases: cs.map((r) => ({
-        id: r.id,
-        chargeId: r.charge_id,
-        bookingCode: r.booking_code,
-        reason: r.reason,
-        details: r.details,
-        status: r.status,
-        createdAt: r.created_at.toISOString(),
-      })),
-    }
-  })
+
+  return {
+    from,
+    to,
+    totals,
+    charges,
+    cases: cases
+      .sort((a, z) => Number(a.status === 'resolvido') - Number(z.status === 'resolvido') || z.createdAt - a.createdAt)
+      .map((r) => ({ id: r.id, chargeId: r.chargeId, bookingCode: r.bookingCode, reason: r.reason, details: r.details, status: r.status, createdAt: new Date(r.createdAt).toISOString() })),
+  }
 }
 
 /** Conciliação de pagamento tardio: o financeiro decide pelo estorno (a vaga não volta). */
 export async function refundReconciliation(user: SessionUser, caseId: string) {
   requireStaff(user, ['financeiro'])
-  return withTx(ctx(user), async (tx) => {
-    const { rows } = await tx.query(
-      `SELECT r.*, c.amount_cents, c.status AS charge_status FROM reconciliation_cases r JOIN charges c ON c.id = r.charge_id
-        WHERE r.id = $1 FOR UPDATE OF r, c`,
-      [caseId],
-    )
-    const r = rows[0]
+  const charge = await db().runTransaction(async (tx) => {
+    const ref = db().collection(C.cases).doc(caseId)
+    const r = (await tx.get(ref)).data()
     if (!r) throw new DomainError('NAO_ENCONTRADO', 'Caso não encontrado.')
-    if (r.status !== 'aberto' || r.charge_status !== 'em_conciliacao') throw new DomainError('ESTADO_INVALIDO', 'Caso já tratado.')
-    await tx.query(`UPDATE charges SET status = 'estorno_pendente', updated_at = now() WHERE id = $1`, [r.charge_id])
-    await tx.query(`INSERT INTO refunds (charge_id, amount_cents, reason) VALUES ($1, $2, $3)`, [
-      r.charge_id,
-      r.amount_cents,
-      `Conciliação: ${r.reason}`,
-    ])
-    await audit(tx, { actorId: user.id, actorRole: user.role, action: 'estorno_solicitado', entity: 'reconciliation_cases', entityId: caseId })
+    const cRef = db().collection(C.charges).doc(r.chargeId as string)
+    const c = (await tx.get(cRef)).data() as ChargeDoc
+    if (r.status !== 'aberto' || c.status !== 'em_conciliacao') throw new DomainError('ESTADO_INVALIDO', 'Caso já tratado.')
+    assertTransition('cobranca', c.status, 'estorno_pendente')
+    tx.update(cRef, { status: 'estorno_pendente', updatedAt: nowMs() })
+    tx.set(db().collection(C.refunds).doc(), {
+      chargeId: c.id,
+      bookingId: c.bookingId,
+      amount: c.amount,
+      reason: `Conciliação: ${r.reason}`,
+      status: 'pendente',
+      createdAt: nowMs(),
+      confirmedAt: null,
+    })
+    auditTx(tx, { actorId: user.id, actorRole: user.role, action: 'estorno_solicitado', entity: 'reconciliationCases', entityId: caseId })
+    return c
   })
+  await getPaymentProvider().requestRefund({ providerChargeId: charge.id, amountCents: charge.amount })
 }
 
 function csvCell(v: unknown): string {
@@ -153,6 +162,6 @@ export async function exportChargesCsv(user: SessionUser, from: string, to: stri
       .map(csvCell)
       .join(';'),
   )
-  await withTx(ctx(user), (tx) => audit(tx, { actorId: user.id, actorRole: user.role, action: 'exportacao_financeira', entity: 'charges', data: { from, to } }))
+  await audit({ actorId: user.id, actorRole: user.role, action: 'exportacao_financeira', entity: 'charges', data: { from, to } })
   return [header.join(';'), ...lines].join('\n')
 }

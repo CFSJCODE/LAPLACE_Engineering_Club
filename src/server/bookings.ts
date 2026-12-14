@@ -1,10 +1,13 @@
 import 'server-only'
-import type pg from 'pg'
-import { withTx, audit, pgCode, UNIQUE_VIOLATION, type Tx } from './db'
-import { loadSettings, dbNow } from './config'
-import { currentPrices, planRequirements } from './catalog'
+import type { Firestore } from 'firebase-admin/firestore'
+import { db } from './firebase'
+import { C, lockId, isLive, auditTx, assertTransition, type AllocationDoc } from './store'
+import { loadSettings, nowMs } from './config'
+import { currentPriceVersion, planRequirements, type ResourceDoc, type MaintenanceDoc } from './catalog'
+import { releaseExpiredHolds, readLocks, releaseLocks } from './sweeper'
 import type { SessionUser } from './auth/service'
-import { checkBookableDate, localParts } from '@/domain/dates'
+import type { BookingDoc, ChargeDoc, BookingResource } from './model'
+import { checkBookableDate, localParts, zonedInstant } from '@/domain/dates'
 import { DomainError } from '@/domain/errors'
 import { type PlanCode, PLAN_TIER, PLAN_LABEL, isPlanCode } from '@/domain/plans'
 import type { BookingStatus, ChargeStatus, VisitStatus } from '@/domain/states'
@@ -12,133 +15,154 @@ import { getPaymentProvider } from './payments/provider'
 
 export type HoldInput = { stationId: string; date: string; plan: PlanCode; policyAccepted: boolean; requestKey?: string }
 
+const LIVE_BOOKING: BookingStatus[] = ['aguardando_pagamento', 'confirmada', 'em_uso']
+export const isStaff = (u: SessionUser) => u.role === 'operacao' || u.role === 'admin' || u.role === 'financeiro'
+
 /**
- * Cria o bloqueio inicial: estação + instrumentos exclusivos numa única transação.
- * - Expira bloqueios vencidos antes de olhar a agenda.
- * - Trava as linhas dos recursos candidatos em ordem crescente de id (ordem global consistente).
- * - Insere as alocações; o índice único parcial é a garantia final contra dupla alocação.
- * Qualquer falta desfaz a operação inteira (ROLLBACK).
+ * Cria o bloqueio inicial: estação + instrumentos exclusivos numa única transação do Firestore.
+ * Cada recurso tem um documento de trava por dia (`allocations/{recurso}__{data}`). A transação lê
+ * todas as travas candidatas e só grava se continuarem livres; se outra sessão gravar antes,
+ * o Firestore refaz a tentativa, que então encontra o recurso ocupado. Nada é gravado pela metade.
  */
-export async function createHold(user: SessionUser, input: HoldInput, dbPool?: pg.Pool): Promise<{ bookingId: string; reused: boolean }> {
+export async function createHold(user: SessionUser, input: HoldInput, store?: Firestore): Promise<{ bookingId: string; reused: boolean }> {
   if (!user.emailVerified) throw new DomainError('EMAIL_NAO_VERIFICADO', 'Confirme seu e-mail para concluir a reserva.')
   if (!isPlanCode(input.plan)) throw new DomainError('ENTRADA_INVALIDA', 'Plano inválido.')
   if (!input.policyAccepted) {
     throw new DomainError('ENTRADA_INVALIDA', 'Aceite a política de cancelamento para continuar.', { field: 'policy' })
   }
+  if (input.requestKey && !/^[A-Za-z0-9_-]{8,80}$/.test(input.requestKey)) throw new DomainError('ENTRADA_INVALIDA', 'Chave de envio inválida.')
+  const fs = store ?? db()
 
-  try {
-    return await withTx({ kind: 'sistema', actorId: user.id }, async (tx) => {
-      if (input.requestKey) {
-        const { rows } = await tx.query(
-          `SELECT id FROM bookings WHERE customer_id = $1 AND request_key = $2`,
-          [user.id, input.requestKey],
-        )
-        if (rows[0]) return { bookingId: rows[0].id as string, reused: true }
-      }
+  await releaseExpiredHolds()
+  const settings = await loadSettings()
+  const dateCheck = checkBookableDate(input.date, new Date(nowMs()), settings)
+  if (!dateCheck.ok) throw new DomainError('DATA_INVALIDA', dateCheck.message)
+  const [version, reqs, policySnap] = await Promise.all([
+    currentPriceVersion(),
+    planRequirements(),
+    fs.collection(C.policies).where('validFrom', '<=', nowMs()).orderBy('validFrom', 'desc').limit(1).get(),
+  ])
+  const policyDoc = policySnap.docs[0]
+  if (!policyDoc) throw new Error('Política de cancelamento vigente ausente.')
+  const price = version.prices[input.plan]
+  const needs = reqs.get(input.plan) ?? []
 
-      await tx.query('SELECT app.release_expired_holds()')
-      const settings = await loadSettings(tx)
-      const now = await dbNow(tx)
-      const dateCheck = checkBookableDate(input.date, now, settings)
-      if (!dateCheck.ok) throw new DomainError('DATA_INVALIDA', dateCheck.message)
-
-      const prices = await currentPrices(tx)
-      const price = prices.plans.find((p) => p.code === input.plan)!.price
-
-      const { rows: st } = await tx.query(
-        `SELECT r.id, r.code, r.max_plan_tier FROM resources r JOIN resource_types t ON t.code = r.type_code
-          WHERE r.id = $1 AND r.active AND t.is_station`,
-        [input.stationId],
-      )
-      const station = st[0]
-      if (!station) throw new DomainError('NAO_ENCONTRADO', 'Estação não encontrada.')
-      if (PLAN_TIER[input.plan] > station.max_plan_tier) {
-        throw new DomainError('PLANO_INCOMPATIVEL', `A estação ${station.code} não comporta a diária ${PLAN_LABEL[input.plan]}.`)
-      }
-
-      const needs = (await planRequirements(tx)).get(input.plan) ?? []
-      const needTypes = needs.map((n) => n.type)
-
-      // Candidatos: estação + todos os instrumentos ativos dos tipos exigidos, fora de manutenção na data.
-      const { rows: candidates } = await tx.query(
-        `SELECT r.id, r.code, r.type_code FROM resources r
-          WHERE r.active AND (r.id = $1 OR r.type_code = ANY($2::text[]))
-            AND NOT EXISTS (SELECT 1 FROM maintenance_windows mw WHERE mw.resource_id = r.id AND mw.closed_at IS NULL
-                             AND $3::date BETWEEN mw.starts_on AND mw.ends_on)`,
-        [station.id, needTypes, input.date],
-      )
-      if (!candidates.some((c) => c.id === station.id)) {
-        throw new DomainError('RECURSO_EM_MANUTENCAO', `A estação ${station.code} está em manutenção nessa data.`)
-      }
-
-      // Ordem de aquisição consistente: por id crescente. Evita impasse entre sessões concorrentes.
-      const lockIds = candidates.map((c) => c.id as string).sort()
-      await tx.query('SELECT id FROM resources WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [lockIds])
-
-      const { rows: busy } = await tx.query(
-        `SELECT resource_id FROM allocations WHERE resource_id = ANY($1::uuid[]) AND business_date = $2
-            AND status IN ('bloqueada', 'ativa')`,
-        [lockIds, input.date],
-      )
-      const busySet = new Set(busy.map((b) => b.resource_id as string))
-      if (busySet.has(station.id)) {
-        throw new DomainError('INDISPONIVEL', `A estação ${station.code} acabou de ser reservada por outra pessoa.`, { resource: 'estacao' })
-      }
-
-      const chosen: { id: string; code: string }[] = [{ id: station.id, code: station.code }]
-      for (const need of needs) {
-        const free = candidates
-          .filter((c) => c.type_code === need.type && !busySet.has(c.id))
-          .sort((a, b) => a.code.localeCompare(b.code))
-          .slice(0, need.quantity)
-        if (free.length < need.quantity) {
-          const label = need.type === 'osciloscopio' ? 'O último osciloscópio' : need.type === 'microscopio' ? 'O microscópio' : 'Um instrumento'
-          throw new DomainError('INDISPONIVEL', `${label} disponível nessa data acabou de ser reservado.`, { resource: need.type })
-        }
-        chosen.push(...free.map((f) => ({ id: f.id, code: f.code })))
-      }
-
-      const { rows: pol } = await tx.query(
-        'SELECT id FROM cancellation_policies WHERE valid_from <= now() ORDER BY valid_from DESC LIMIT 1',
-      )
-      if (!pol[0]) throw new Error('Política de cancelamento vigente ausente.')
-
-      const { rows: bk } = await tx.query(
-        `INSERT INTO bookings (customer_id, station_id, business_date, plan_code, original_plan_code, price_version_id,
-                               base_amount_cents, hold_expires_at, policy_id, policy_accepted_at, request_key)
-         VALUES ($1, $2, $3, $4, $4, $5, $6, now() + make_interval(mins => $7), $8, now(), $9)
-         RETURNING id, code, hold_expires_at`,
-        [user.id, station.id, input.date, input.plan, prices.versionId, price, settings.holdMinutes, pol[0].id, input.requestKey ?? null],
-      )
-      const booking = bk[0]
-
-      for (const r of [...chosen].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-        await tx.query(
-          `INSERT INTO allocations (booking_id, resource_id, business_date, status, expires_at)
-           VALUES ($1, $2, $3, 'bloqueada', $4)`,
-          [booking.id, r.id, input.date, booking.hold_expires_at],
-        )
-      }
-      await audit(tx, {
-        actorId: user.id,
-        actorRole: user.role,
-        action: 'bloqueio_criado',
-        entity: 'bookings',
-        entityId: booking.id,
-        data: { code: booking.code, date: input.date, plan: input.plan, resources: chosen.map((c) => c.code), price },
-      })
-      return { bookingId: booking.id as string, reused: false }
-    }, dbPool)
-  } catch (err) {
-    if (pgCode(err) === UNIQUE_VIOLATION) {
-      const detail = String((err as { constraint?: string }).constraint ?? '')
-      if (detail === 'bookings_one_live_per_customer_day') {
-        throw new DomainError('INDISPONIVEL', 'Você já tem uma reserva ativa nesta data. Uma diária cobre uma pessoa.', { resource: 'cliente' })
-      }
-      throw new DomainError('INDISPONIVEL', 'Outra pessoa garantiu este recurso primeiro. Escolha outra estação ou data.', { resource: 'corrida' })
+  return fs.runTransaction(async (tx) => {
+    // ---- leituras ----
+    const keyRef = input.requestKey ? fs.collection(C.requestKeys).doc(lockId(user.id, input.requestKey)) : null
+    if (keyRef) {
+      const k = await tx.get(keyRef)
+      if (k.exists) return { bookingId: k.get('bookingId') as string, reused: true }
     }
-    throw err
-  }
+    const stationSnap = await tx.get(fs.collection(C.resources).doc(input.stationId))
+    const station = stationSnap.data() as ResourceDoc | undefined
+    if (!station || !station.active || !station.isStation) throw new DomainError('NAO_ENCONTRADO', 'Estação não encontrada.')
+    if (PLAN_TIER[input.plan] > (station.maxTier ?? 0)) {
+      throw new DomainError('PLANO_INCOMPATIVEL', `A estação ${station.code} não comporta a diária ${PLAN_LABEL[input.plan]}.`)
+    }
+    const needTypes = needs.map((n) => n.type)
+    const [instrSnap, maintSnap] = await Promise.all([
+      needTypes.length ? tx.get(fs.collection(C.resources).where('type', 'in', needTypes)) : Promise.resolve(null),
+      tx.get(fs.collection(C.maintenance).where('closedAt', '==', null)),
+    ])
+    const inMaintenance = new Set(
+      maintSnap.docs.map((d) => d.data() as MaintenanceDoc).filter((m) => m.startsOn <= input.date && input.date <= m.endsOn).map((m) => m.resourceCode),
+    )
+    if (inMaintenance.has(station.code)) throw new DomainError('RECURSO_EM_MANUTENCAO', `A estação ${station.code} está em manutenção nessa data.`)
+    const instruments = (instrSnap?.docs.map((d) => d.data() as ResourceDoc) ?? [])
+      .filter((r) => r.active && !inMaintenance.has(r.code))
+      .sort((a, b) => a.code.localeCompare(b.code))
+
+    const codes = [station.code, ...instruments.map((r) => r.code)]
+    const lockRefs = codes.map((c) => fs.collection(C.allocations).doc(lockId(c, input.date)))
+    const lockSnaps = await tx.getAll(...lockRefs)
+    const now = nowMs()
+    const busy = new Set(codes.filter((_, i) => isLive(lockSnaps[i]!.data() as AllocationDoc | undefined, now)))
+
+    const dayRef = fs.collection(C.customerDays).doc(lockId(user.id, input.date))
+    const daySnap = await tx.get(dayRef)
+    if (daySnap.exists) {
+      const other = (await tx.get(fs.collection(C.bookings).doc(daySnap.get('bookingId')))).data() as BookingDoc | undefined
+      const alive = other && LIVE_BOOKING.includes(other.status) && (other.status !== 'aguardando_pagamento' || other.holdExpiresAt > now)
+      if (alive) throw new DomainError('INDISPONIVEL', 'Você já tem uma reserva ativa nesta data. Uma diária cobre uma pessoa.', { resource: 'cliente' })
+    }
+    const counterRef = fs.collection(C.counters).doc('bookings')
+    const counter = ((await tx.get(counterRef)).get('next') as number | undefined) ?? 1001
+
+    // ---- decisão ----
+    if (busy.has(station.code)) {
+      throw new DomainError('INDISPONIVEL', `A estação ${station.code} acabou de ser reservada por outra pessoa.`, { resource: 'estacao' })
+    }
+    const chosen: ResourceDoc[] = [station]
+    for (const need of needs) {
+      const free = instruments.filter((r) => r.type === need.type && !busy.has(r.code)).slice(0, need.quantity)
+      if (free.length < need.quantity) {
+        const label = need.type === 'osciloscopio' ? 'O último osciloscópio' : need.type === 'microscopio' ? 'O microscópio' : 'Um instrumento'
+        throw new DomainError('INDISPONIVEL', `${label} disponível nessa data acabou de ser reservado.`, { resource: need.type })
+      }
+      chosen.push(...free)
+    }
+
+    // ---- escritas ----
+    const ref = fs.collection(C.bookings).doc()
+    const holdExpiresAt = now + settings.holdMinutes * 60_000
+    const code = `LAP-${counter}`
+    const pol = policyDoc.data()
+    const booking: BookingDoc = {
+      id: ref.id,
+      code,
+      customerId: user.id,
+      customerName: user.fullName,
+      customerEmail: user.email,
+      stationCode: station.code,
+      stationName: station.name,
+      stationMaxTier: station.maxTier ?? 0,
+      date: input.date,
+      plan: input.plan,
+      originalPlan: input.plan,
+      priceVersionId: version.id,
+      priceVersionLabel: version.label,
+      baseAmount: price,
+      status: 'aguardando_pagamento',
+      holdExpiresAt,
+      createdAt: now,
+      updatedAt: now,
+      confirmedAt: null,
+      cancelledAt: null,
+      cancelReason: null,
+      maintenanceAlert: false,
+      policy: { id: policyDoc.id, version: pol.version, summary: pol.summary, fullRefundHoursBefore: pol.fullRefundHoursBefore },
+      policyAcceptedAt: now,
+      requestKey: input.requestKey ?? null,
+      resources: chosen.map((r) => ({ code: r.code, name: r.name, type: r.type, status: 'bloqueada', upgradeId: null })),
+      visit: null,
+    }
+    tx.set(counterRef, { next: counter + 1 }, { merge: true })
+    tx.create(ref, booking)
+    for (const r of chosen) {
+      const lock: AllocationDoc = {
+        resourceCode: r.code,
+        resourceType: r.type,
+        date: input.date,
+        bookingId: ref.id,
+        upgradeId: null,
+        status: 'bloqueada',
+        expiresAt: holdExpiresAt,
+      }
+      tx.set(fs.collection(C.allocations).doc(lockId(r.code, input.date)), lock)
+    }
+    tx.set(dayRef, { bookingId: ref.id, customerId: user.id, date: input.date })
+    if (keyRef) tx.create(keyRef, { bookingId: ref.id, createdAt: now })
+    auditTx(tx, {
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'bloqueio_criado',
+      entity: 'bookings',
+      entityId: ref.id,
+      data: { code, date: input.date, plan: input.plan, resources: chosen.map((c) => c.code), price },
+    })
+    return { bookingId: ref.id, reused: false }
+  })
 }
 
 export type BookingDetail = {
@@ -180,83 +204,80 @@ export type BookingDetail = {
   serverNow: string
 }
 
-/** Lê uma reserva no contexto do usuário: as políticas por linha decidem o que ele vê. */
+const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null)
+export const isBookingId = (id: string) => /^[A-Za-z0-9]{12,40}$/.test(id)
+
+/** Lê uma reserva para quem pode vê-la: o próprio cliente ou a equipe. Para os demais, não existe. */
 export async function getBooking(user: SessionUser, bookingId: string): Promise<BookingDetail | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) return null
-  return withTx({ kind: 'usuario', userId: user.id, role: user.role }, (tx) => readBooking(tx, bookingId))
+  if (!isBookingId(bookingId)) return null
+  await releaseExpiredHolds()
+  const snap = await db().collection(C.bookings).doc(bookingId).get()
+  const b = snap.data() as BookingDoc | undefined
+  if (!b || (b.customerId !== user.id && !isStaff(user))) return null
+  return readBooking(b)
 }
 
-export async function readBooking(tx: Tx, bookingId: string): Promise<BookingDetail | null> {
-  const { rows } = await tx.query(
-    `SELECT b.*, u.full_name, u.email, s.code AS station_code, s.name AS station_name, v.label AS price_label,
-            p.version AS policy_version, p.summary AS policy_summary, p.full_refund_hours_before, now() AS server_now
-       FROM bookings b
-       JOIN users u ON u.id = b.customer_id
-       JOIN resources s ON s.id = b.station_id
-       JOIN price_table_versions v ON v.id = b.price_version_id
-       JOIN cancellation_policies p ON p.id = b.policy_id
-      WHERE b.id = $1`,
-    [bookingId],
-  )
-  const b = rows[0]
-  if (!b) return null
-  const [res, ch, rf, vi, al] = await Promise.all([
-    tx.query(
-      `SELECT r.code, r.name, r.type_code, a.status FROM allocations a JOIN resources r ON r.id = a.resource_id
-        WHERE a.booking_id = $1 ORDER BY a.status = 'liberada', r.code`,
-      [bookingId],
-    ),
-    tx.query('SELECT * FROM charges WHERE booking_id = $1 ORDER BY created_at', [bookingId]),
-    tx.query('SELECT f.* FROM refunds f JOIN charges c ON c.id = f.charge_id WHERE c.booking_id = $1', [bookingId]),
-    tx.query('SELECT * FROM visits WHERE booking_id = $1', [bookingId]),
-    tx.query('SELECT message, created_at FROM booking_alerts WHERE booking_id = $1 AND resolved_at IS NULL', [bookingId]),
+export async function readBooking(b: BookingDoc): Promise<BookingDetail> {
+  const [ch, al] = await Promise.all([
+    db().collection(C.charges).where('bookingId', '==', b.id).get(),
+    db().collection(C.alerts).where('bookingId', '==', b.id).where('resolvedAt', '==', null).get(),
   ])
-  const iso = (d: Date | null) => (d ? d.toISOString() : null)
-  const v = vi.rows[0]
+  const charges = ch.docs.map((d) => d.data() as ChargeDoc).sort((a, z) => a.createdAt - z.createdAt)
+  const refundsSnap = charges.length
+    ? await db().collection(C.refunds).where('chargeId', 'in', charges.map((c) => c.id).slice(0, 30)).get()
+    : null
+  const order = { ativa: 0, bloqueada: 1, liberada: 2 } as const
   return {
     id: b.id,
     code: b.code,
-    customerId: b.customer_id,
-    customerName: b.full_name,
-    customerEmail: b.email,
-    stationCode: b.station_code,
-    stationName: b.station_name,
-    date: b.business_date,
-    plan: b.plan_code,
-    originalPlan: b.original_plan_code,
-    baseAmount: b.base_amount_cents,
+    customerId: b.customerId,
+    customerName: b.customerName,
+    customerEmail: b.customerEmail,
+    stationCode: b.stationCode,
+    stationName: b.stationName,
+    date: b.date,
+    plan: b.plan,
+    originalPlan: b.originalPlan,
+    baseAmount: b.baseAmount,
     status: b.status,
-    holdExpiresAt: b.hold_expires_at.toISOString(),
-    createdAt: b.created_at.toISOString(),
-    confirmedAt: iso(b.confirmed_at),
-    cancelledAt: iso(b.cancelled_at),
-    cancelReason: b.cancel_reason,
-    maintenanceAlert: b.maintenance_alert,
-    priceVersionLabel: b.price_label,
-    policy: { version: b.policy_version, summary: b.policy_summary, fullRefundHoursBefore: b.full_refund_hours_before },
-    resources: res.rows.map((r) => ({ code: r.code, name: r.name, type: r.type_code, status: r.status })),
-    charges: ch.rows.map((c) => ({
+    holdExpiresAt: new Date(b.holdExpiresAt).toISOString(),
+    createdAt: new Date(b.createdAt).toISOString(),
+    confirmedAt: iso(b.confirmedAt),
+    cancelledAt: iso(b.cancelledAt),
+    cancelReason: b.cancelReason,
+    maintenanceAlert: b.maintenanceAlert,
+    priceVersionLabel: b.priceVersionLabel,
+    policy: { version: b.policy.version, summary: b.policy.summary, fullRefundHoursBefore: b.policy.fullRefundHoursBefore },
+    resources: [...b.resources]
+      .sort((a, z) => order[a.status] - order[z.status] || a.code.localeCompare(z.code))
+      .map((r: BookingResource) => ({ code: r.code, name: r.name, type: r.type, status: r.status })),
+    charges: charges.map((c) => ({
       id: c.id,
       purpose: c.purpose,
       method: c.method,
-      amount: c.amount_cents,
+      amount: c.amount,
       status: c.status,
-      providerChargeId: c.provider_charge_id,
-      createdAt: c.created_at.toISOString(),
-      paidAt: iso(c.paid_at),
-      expiresAt: c.expires_at.toISOString(),
+      providerChargeId: c.id,
+      createdAt: new Date(c.createdAt).toISOString(),
+      paidAt: iso(c.paidAt),
+      expiresAt: new Date(c.expiresAt).toISOString(),
     })),
-    refunds: rf.rows.map((r) => ({ amount: r.amount_cents, status: r.status, reason: r.reason, createdAt: r.created_at.toISOString() })),
-    visit: v
+    refunds: (refundsSnap?.docs ?? []).map((d) => ({
+      amount: d.get('amount') as number,
+      status: d.get('status') as string,
+      reason: d.get('reason') as string,
+      createdAt: new Date(d.get('createdAt') as number).toISOString(),
+    })),
+    visit: b.visit
       ? {
-          status: v.status,
-          checkedInAt: iso(v.checked_in_at),
-          checkedOutAt: iso(v.checked_out_at),
-          equipmentCheckedAt: iso(v.equipment_checked_at),
+          status: b.visit.status,
+          checkedInAt: iso(b.visit.checkedInAt),
+          checkedOutAt: iso(b.visit.checkedOutAt),
+          equipmentCheckedAt: iso(b.visit.equipmentCheckedAt),
         }
       : null,
-    alerts: al.rows.map((a) => ({ message: a.message, createdAt: a.created_at.toISOString() })),
-    serverNow: b.server_now.toISOString(),
+    alerts: al.docs.map((d) => ({ message: d.get('message') as string, createdAt: new Date(d.get('createdAt') as number).toISOString() })),
+    serverNow: new Date(nowMs()).toISOString(),
   }
 }
 
@@ -273,37 +294,27 @@ export type BookingSummary = {
 }
 
 export async function listMyBookings(user: SessionUser): Promise<BookingSummary[]> {
-  return withTx({ kind: 'usuario', userId: user.id, role: user.role }, async (tx) => {
-    await tx.query('SELECT app.release_expired_holds()')
-    const { rows } = await tx.query(
-      `SELECT b.id, b.code, b.business_date, b.plan_code, b.status, b.hold_expires_at, b.maintenance_alert, s.code AS station_code,
-              b.base_amount_cents + coalesce((SELECT sum(additional_cents) FROM booking_upgrades u
-                                               WHERE u.booking_id = b.id AND u.status = 'aplicado'), 0) AS amount
-         FROM bookings b JOIN resources s ON s.id = b.station_id
-        WHERE b.customer_id = app.current_user_id()
-        ORDER BY b.business_date DESC, b.created_at DESC`,
-    )
-    return rows.map((r) => ({
-      id: r.id,
-      code: r.code,
-      date: r.business_date,
-      plan: r.plan_code,
-      stationCode: r.station_code,
-      status: r.status,
-      amount: Number(r.amount),
-      holdExpiresAt: r.hold_expires_at.toISOString(),
-      maintenanceAlert: r.maintenance_alert,
+  await releaseExpiredHolds()
+  const [bookings, upgrades] = await Promise.all([
+    db().collection(C.bookings).where('customerId', '==', user.id).get(),
+    db().collection(C.upgrades).where('customerId', '==', user.id).where('status', '==', 'aplicado').get(),
+  ])
+  const extra = new Map<string, number>()
+  for (const u of upgrades.docs) extra.set(u.get('bookingId'), (extra.get(u.get('bookingId')) ?? 0) + (u.get('additional') as number))
+  return bookings.docs
+    .map((d) => d.data() as BookingDoc)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+    .map((b) => ({
+      id: b.id,
+      code: b.code,
+      date: b.date,
+      plan: b.plan,
+      stationCode: b.stationCode,
+      status: b.status,
+      amount: b.baseAmount + (extra.get(b.id) ?? 0),
+      holdExpiresAt: new Date(b.holdExpiresAt).toISOString(),
+      maintenanceAlert: b.maintenanceAlert,
     }))
-  })
-}
-
-/** Instante de início do expediente na data comercial (para aplicar a política de cancelamento). */
-async function dayStart(tx: Tx, date: string): Promise<Date> {
-  const { rows } = await tx.query(
-    `SELECT (($1::date + opens_at) AT TIME ZONE timezone) AS start FROM business_settings`,
-    [date],
-  )
-  return rows[0].start
 }
 
 /**
@@ -313,67 +324,80 @@ async function dayStart(tx: Tx, date: string): Promise<Date> {
 export async function cancelBooking(user: SessionUser, bookingId: string, reason: string) {
   const clean = reason.trim().slice(0, 300)
   if (clean.length < 3) throw new DomainError('ENTRADA_INVALIDA', 'Informe o motivo do cancelamento.', { field: 'reason' })
-  return withTx({ kind: 'sistema', actorId: user.id }, async (tx) => {
-    await tx.query('SELECT app.release_expired_holds()')
-    const { rows } = await tx.query(
-      `SELECT b.*, p.full_refund_hours_before FROM bookings b JOIN cancellation_policies p ON p.id = b.policy_id
-        WHERE b.id = $1 FOR UPDATE OF b`,
-      [bookingId],
-    )
-    const b = rows[0]
-    const isStaff = user.role === 'operacao' || user.role === 'admin'
-    if (!b || (b.customer_id !== user.id && !isStaff)) throw new DomainError('NAO_ENCONTRADO', 'Reserva não encontrada.')
-    if (!['aguardando_pagamento', 'confirmada'].includes(b.status)) {
-      throw new DomainError('ESTADO_INVALIDO', 'Esta reserva não pode mais ser cancelada.')
-    }
+  if (!isBookingId(bookingId)) throw new DomainError('NAO_ENCONTRADO', 'Reserva não encontrada.')
+  await releaseExpiredHolds()
+  const settings = await loadSettings()
+  const staffCanCancel = user.role === 'operacao' || user.role === 'admin'
 
-    let refund: { amount: number } | null = null
+  const result = await db().runTransaction(async (tx) => {
+    const ref = db().collection(C.bookings).doc(bookingId)
+    const b = (await tx.get(ref)).data() as BookingDoc | undefined
+    if (!b || (b.customerId !== user.id && !staffCanCancel)) throw new DomainError('NAO_ENCONTRADO', 'Reserva não encontrada.')
+    if (!['aguardando_pagamento', 'confirmada'].includes(b.status)) throw new DomainError('ESTADO_INVALIDO', 'Esta reserva não pode mais ser cancelada.')
+    const charges = (await tx.get(db().collection(C.charges).where('bookingId', '==', b.id))).docs.map((d) => d.data() as ChargeDoc)
+    const locks = await readLocks(tx, b)
+    const dayRef = db().collection(C.customerDays).doc(lockId(b.customerId, b.date))
+    const day = await tx.get(dayRef)
+    const now = nowMs()
+
+    let refund: { amount: number; charges: { id: string; amount: number }[] } | null = null
+    let visit = b.visit
     if (b.status === 'confirmada') {
-      const start = await dayStart(tx, b.business_date)
-      const now = await dbNow(tx)
-      const hoursBefore = (start.getTime() - now.getTime()) / 3_600_000
-      if (hoursBefore >= b.full_refund_hours_before) {
-        const { rows: paid } = await tx.query(
-          `SELECT id, amount_cents, provider_charge_id FROM charges WHERE booking_id = $1 AND status = 'paga' FOR UPDATE`,
-          [bookingId],
-        )
+      const start = zonedInstant(b.date, settings.opensAt, settings.timezone)
+      const hoursBefore = (start - now) / 3_600_000
+      if (hoursBefore >= b.policy.fullRefundHoursBefore) {
+        const paid = charges.filter((c) => c.status === 'paga')
         for (const c of paid) {
-          await tx.query(`UPDATE charges SET status = 'estorno_pendente', updated_at = now() WHERE id = $1`, [c.id])
-          await tx.query(
-            `INSERT INTO refunds (charge_id, amount_cents, reason) VALUES ($1, $2, $3)`,
-            [c.id, c.amount_cents, `Cancelamento dentro da política (${clean})`],
-          )
-          await getPaymentProvider().requestRefund({ providerChargeId: c.provider_charge_id, amountCents: c.amount_cents })
+          assertTransition('cobranca', c.status, 'estorno_pendente')
+          tx.update(db().collection(C.charges).doc(c.id), { status: 'estorno_pendente', updatedAt: now })
+          tx.set(db().collection(C.refunds).doc(), {
+            chargeId: c.id,
+            bookingId: b.id,
+            amount: c.amount,
+            reason: `Cancelamento dentro da política (${clean})`,
+            status: 'pendente',
+            createdAt: now,
+            confirmedAt: null,
+          })
         }
-        refund = { amount: paid.reduce((s, c) => s + c.amount_cents, 0) }
+        refund = { amount: paid.reduce((s, c) => s + c.amount, 0), charges: paid.map((c) => ({ id: c.id, amount: c.amount })) }
       }
-      await tx.query(`UPDATE visits SET status = 'nao_realizada' WHERE booking_id = $1 AND status = 'agendada'`, [bookingId])
+      if (visit && visit.status === 'agendada') {
+        assertTransition('visita', visit.status, 'nao_realizada')
+        visit = { ...visit, status: 'nao_realizada' }
+      }
     }
-
     // Cobranças ainda pendentes deixam de valer; um pagamento posterior vai para conciliação.
-    await tx.query(`UPDATE charges SET status = 'expirada', updated_at = now() WHERE booking_id = $1 AND status = 'pendente'`, [bookingId])
-    await tx.query(
-      `UPDATE bookings SET status = 'cancelada', cancelled_at = now(), cancel_reason = $2, updated_at = now() WHERE id = $1`,
-      [bookingId, clean],
-    )
-    await tx.query(
-      `UPDATE allocations SET status = 'liberada', released_at = now(), release_reason = 'cancelamento', expires_at = NULL
-        WHERE booking_id = $1 AND status IN ('bloqueada', 'ativa')`,
-      [bookingId],
-    )
-    await audit(tx, {
+    for (const c of charges.filter((x) => x.status === 'pendente')) {
+      tx.update(db().collection(C.charges).doc(c.id), { status: 'expirada', updatedAt: now })
+    }
+    assertTransition('reserva', b.status, 'cancelada')
+    tx.update(ref, {
+      status: 'cancelada',
+      cancelledAt: now,
+      cancelReason: clean,
+      updatedAt: now,
+      visit,
+      resources: releaseLocks(tx, b, locks),
+    })
+    if (day.exists && day.get('bookingId') === b.id) tx.delete(dayRef)
+    auditTx(tx, {
       actorId: user.id,
       actorRole: user.role,
       action: 'reserva_cancelada',
       entity: 'bookings',
-      entityId: bookingId,
-      data: { reason: clean, previous: b.status, refund },
+      entityId: b.id,
+      data: { reason: clean, previous: b.status, refund: refund ? refund.amount : null },
     })
-    return { refund }
+    return refund
   })
+
+  // O pedido de estorno ao provedor vai depois da gravação: a transação pode ser repetida.
+  if (result) for (const c of result.charges) await getPaymentProvider().requestRefund({ providerChargeId: c.id, amountCents: c.amount })
+  return { refund: result ? { amount: result.amount } : null }
 }
 
-export function businessDateTimeLabel(iso: string, tz = 'America/Sao_Paulo') {
-  const p = localParts(new Date(iso), tz)
+export function businessDateTimeLabel(isoInstant: string, tz = 'America/Sao_Paulo') {
+  const p = localParts(new Date(isoInstant), tz)
   return `${p.date} ${p.time}`
 }

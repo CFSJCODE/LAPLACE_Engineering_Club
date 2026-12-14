@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { resetTestDb, userByEmail, futureDates, q } from './helpers'
+import { resetTestDb, userByEmail, futureDates, docs, browserGet, browserPatch } from './helpers'
 import { createHold, cancelBooking, getBooking, listMyBookings } from '@/server/bookings'
 import { startBookingCharge, processWebhook, simulateProviderEvent, demoExpireHold, simulateLatePayment, simulateRefundConfirmation } from '@/server/payments/service'
 import { signPayload } from '@/server/payments/provider'
 import { requestUpgrade } from '@/server/upgrades'
 import { openMaintenance, closeMaintenance, checkEquipment } from '@/server/operations'
 import { loadCatalog } from '@/server/catalog'
-import { withTx } from '@/server/db'
+import { financeOverview } from '@/server/finance'
+import { releaseExpiredHolds } from '@/server/sweeper'
+import { db } from '@/server/firebase'
 import type { SessionUser } from '@/server/auth/service'
 
-let seedInfo: Awaited<ReturnType<typeof resetTestDb>>
 let ana: SessionUser
 let bruno: SessionUser
 let recepcao: SessionUser
@@ -17,7 +18,7 @@ let financeiro: SessionUser
 let dates: string[]
 
 beforeAll(async () => {
-  seedInfo = await resetTestDb()
+  await resetTestDb()
   ana = await userByEmail('ana@demo.laplace.test')
   bruno = await userByEmail('bruno@demo.laplace.test')
   recepcao = await userByEmail('recepcao@demo.laplace.test')
@@ -25,7 +26,7 @@ beforeAll(async () => {
   dates = futureDates(12)
 })
 
-const st = (code: string) => seedInfo.resources[code]!
+const st = (code: string) => code
 
 async function holdAndPay(user: SessionUser, station: string, date: string, plan: 'projeto' | 'bancada' | 'instrumentacao') {
   const { bookingId } = await createHold(user, { stationId: st(station), date, plan, policyAccepted: true })
@@ -59,8 +60,8 @@ describe('pagamento e confirmação', () => {
     // Evento duplicado (mesmo id) e novo evento pago para a mesma cobrança: nenhum lançamento extra.
     expect((await simulateProviderEvent(ana, charge.chargeId, 'reenviar')).outcome).toBe('duplicado')
     expect((await simulateProviderEvent(ana, charge.chargeId, 'aprovar')).outcome).toBe('ja_processada')
-    const paid = await q<{ n: number }>(`SELECT count(*)::int AS n FROM charges WHERE booking_id = $1 AND status = 'paga'`, [bookingId])
-    expect(paid[0]!.n).toBe(1)
+    const paid = (await docs<{ status: string }>('charges', ['bookingId', '==', bookingId])).filter((c) => c.status === 'paga')
+    expect(paid).toHaveLength(1)
   })
 
   it('rejeita evento sem assinatura válida', async () => {
@@ -112,30 +113,27 @@ describe('expiração e pagamento tardio', () => {
     b = (await getBooking(ana, bookingId))!
     expect(b.status).toBe('expirada')
     expect(b.charges[0]!.status).toBe('em_conciliacao')
-    const cases = await q<{ reason: string }>(`SELECT reason FROM reconciliation_cases WHERE charge_id = $1`, [charge.chargeId])
+    const cases = await docs<{ reason: string }>('reconciliationCases', ['chargeId', '==', charge.chargeId])
     expect(cases.map((c) => c.reason)).toEqual(['pagamento_tardio'])
-    const osc = await q<{ booking_id: string }>(
-      `SELECT booking_id FROM allocations WHERE resource_id = $1 AND business_date = $2 AND status IN ('bloqueada','ativa')`,
-      [st('OSC-01'), date],
-    )
-    expect(osc).toEqual([{ booking_id: other.bookingId }])
+    const osc = (await db().doc(`allocations/OSC-01__${date}`).get()).data()
+    expect(osc?.bookingId).toBe(other.bookingId)
   })
 
-  it('expira bloqueios vencidos sem navegador, pela função do banco', async () => {
+  it('expira bloqueios vencidos pela varredura do servidor, sem navegador', async () => {
     const date = dates[5]!
     const { bookingId } = await createHold(ana, { stationId: st('PC-02'), date, plan: 'projeto', policyAccepted: true })
-    await q(`UPDATE bookings SET hold_expires_at = now() - interval '1 second' WHERE id = $1`, [bookingId])
-    await q(`UPDATE allocations SET expires_at = now() - interval '1 second' WHERE booking_id = $1`, [bookingId])
-    const released = await q<{ n: number }>(`SELECT app.release_expired_holds() AS n`)
-    expect(released[0]!.n).toBeGreaterThanOrEqual(1)
-    const rows = await q<{ status: string }>(`SELECT status FROM bookings WHERE id = $1`, [bookingId])
-    expect(rows[0]!.status).toBe('expirada')
+    await db().doc(`bookings/${bookingId}`).update({ holdExpiresAt: Date.now() - 1000 })
+    await db().doc(`allocations/PC-02__${date}`).update({ expiresAt: Date.now() - 1000 })
+    expect(await releaseExpiredHolds()).toBeGreaterThanOrEqual(1)
+    const b = (await db().doc(`bookings/${bookingId}`).get()).data()!
+    expect(b.status).toBe('expirada')
+    expect((await db().doc(`allocations/PC-02__${date}`).get()).exists).toBe(false)
   })
 
-  it('o banco recusa transição inválida e reativação de alocação liberada', async () => {
-    const rows = await q<{ id: string }>(`SELECT id FROM bookings WHERE status = 'expirada' LIMIT 1`)
-    await expect(q(`UPDATE bookings SET status = 'confirmada' WHERE id = $1`, [rows[0]!.id])).rejects.toThrow(/Transição não permitida/)
-    await expect(q(`UPDATE allocations SET status = 'ativa' WHERE booking_id = $1`, [rows[0]!.id])).rejects.toThrow(/não pode ser reativada/)
+  it('a máquina de estados recusa transição inválida (reserva expirada não volta a confirmar)', async () => {
+    const [expired] = await docs('bookings', ['status', '==', 'expirada'])
+    await expect(cancelBooking(ana, expired!._id, 'tentativa')).rejects.toMatchObject({ code: 'ESTADO_INVALIDO' })
+    await expect(startBookingCharge(ana, expired!._id, 'pix')).rejects.toMatchObject({ code: 'BLOQUEIO_EXPIRADO' })
   })
 })
 
@@ -191,14 +189,14 @@ describe('upgrades (cenário obrigatório)', () => {
     expect(again.reused).toBe(true)
     await expect(requestUpgrade(ana, { bookingId, toPlan: 'bancada', method: 'pix', idempotencyKey: 'up-ana-bancada-2' }))
       .rejects.toMatchObject({ code: 'COBRANCA_DUPLICADA' })
-    let charges = await q<{ id: string }>(`SELECT id FROM charges WHERE booking_id = $1 AND purpose = 'upgrade'`, [bookingId])
+    let charges = await docs<{ purpose: string; status: string }>('charges', ['bookingId', '==', bookingId], ['purpose', '==', 'upgrade'])
     expect(charges).toHaveLength(1)
-    expect((await simulateProviderEvent(ana, charges[0]!.id, 'aprovar')).outcome).toBe('upgrade_aplicado')
+    expect((await simulateProviderEvent(ana, charges[0]!._id, 'aprovar')).outcome).toBe('upgrade_aplicado')
 
     const u2 = await requestUpgrade(ana, { bookingId, toPlan: 'instrumentacao', method: 'pix', idempotencyKey: 'up-ana-instr-1' })
     expect(u2.additional).toBe(5000)
-    charges = await q<{ id: string }>(`SELECT id FROM charges WHERE booking_id = $1 AND purpose = 'upgrade' AND status = 'pendente'`, [bookingId])
-    expect((await simulateProviderEvent(ana, charges[0]!.id, 'aprovar')).outcome).toBe('upgrade_aplicado')
+    charges = (await docs<{ purpose: string; status: string }>('charges', ['bookingId', '==', bookingId], ['purpose', '==', 'upgrade'])).filter((c) => c.status === 'pendente')
+    expect((await simulateProviderEvent(ana, charges[0]!._id, 'aprovar')).outcome).toBe('upgrade_aplicado')
 
     const b = (await getBooking(ana, bookingId))!
     expect(b.plan).toBe('instrumentacao')
@@ -214,8 +212,8 @@ describe('upgrades (cenário obrigatório)', () => {
     const date = dates[10]!
     const { bookingId } = await holdAndPay(ana, 'BC-02', date, 'bancada')
     await requestUpgrade(ana, { bookingId, toPlan: 'instrumentacao', method: 'cartao', idempotencyKey: 'up-ana-recusa-1' })
-    const charges = await q<{ id: string }>(`SELECT id FROM charges WHERE booking_id = $1 AND purpose = 'upgrade'`, [bookingId])
-    expect((await simulateProviderEvent(ana, charges[0]!.id, 'recusar')).outcome).toBe('recusada')
+    const charges = await docs('charges', ['bookingId', '==', bookingId], ['purpose', '==', 'upgrade'])
+    expect((await simulateProviderEvent(ana, charges[0]!._id, 'recusar')).outcome).toBe('recusada')
     const b = (await getBooking(ana, bookingId))!
     expect(b.plan).toBe('bancada')
     expect(b.resources.filter((r) => r.status === 'ativa').map((r) => r.code)).toEqual(['BC-02'])
@@ -229,36 +227,28 @@ describe('upgrades (cenário obrigatório)', () => {
       .rejects.toMatchObject({ code: 'INDISPONIVEL' })
     const b = (await getBooking(ana, bookingId))!
     expect(b.plan).toBe('bancada')
-    const ups = await q(`SELECT id FROM booking_upgrades WHERE booking_id = $1`, [bookingId])
-    expect(ups).toHaveLength(0)
+    expect(await docs('upgrades', ['bookingId', '==', bookingId])).toHaveLength(0)
   })
 })
 
 describe('isolamento entre contas', () => {
-  it('um cliente não vê reserva, alocação, cobrança nem visita de outro', async () => {
-    const [anaBooking] = await q<{ id: string }>(`SELECT id FROM bookings WHERE customer_id = $1 LIMIT 1`, [ana.id])
-    expect(await getBooking(bruno, anaBooking!.id)).toBeNull()
-    expect((await listMyBookings(bruno)).some((b) => b.id === anaBooking!.id)).toBe(false)
-
-    const seen = await withTx({ kind: 'usuario', userId: bruno.id, role: 'cliente' }, async (tx) => ({
-      bookings: (await tx.query('SELECT count(*)::int AS n FROM bookings WHERE customer_id <> $1', [bruno.id])).rows[0].n,
-      charges: (await tx.query('SELECT count(*)::int AS n FROM charges c JOIN bookings b ON b.id = c.booking_id WHERE b.customer_id <> $1', [bruno.id])).rows[0].n,
-      chargesRaw: (await tx.query(`SELECT count(*)::int AS n FROM charges WHERE booking_id = $1`, [anaBooking!.id])).rows[0].n,
-      allocations: (await tx.query('SELECT count(*)::int AS n FROM allocations WHERE booking_id = $1', [anaBooking!.id])).rows[0].n,
-      visits: (await tx.query('SELECT count(*)::int AS n FROM visits WHERE booking_id = $1', [anaBooking!.id])).rows[0].n,
-      users: (await tx.query('SELECT count(*)::int AS n FROM users WHERE id <> $1', [bruno.id])).rows[0].n,
-      events: (await tx.query('SELECT count(*)::int AS n FROM payment_events')).rows[0].n,
-    }))
-    expect(seen).toEqual({ bookings: 0, charges: 0, chargesRaw: 0, allocations: 0, visits: 0, users: 0, events: 0 })
+  it('um cliente não vê nem paga a reserva de outro', async () => {
+    const [anaBooking] = await docs('bookings', ['customerId', '==', ana.id])
+    expect(await getBooking(bruno, anaBooking!._id)).toBeNull()
+    expect((await listMyBookings(bruno)).some((b) => b.id === anaBooking!._id)).toBe(false)
+    await expect(startBookingCharge(bruno, anaBooking!._id, 'pix')).rejects.toMatchObject({ code: 'NAO_ENCONTRADO' })
+    await expect(cancelBooking(bruno, anaBooking!._id, 'não é minha')).rejects.toMatchObject({ code: 'NAO_ENCONTRADO' })
+    const [anaCharge] = await docs('charges', ['customerId', '==', ana.id])
+    await expect(simulateProviderEvent(bruno, anaCharge!._id, 'aprovar')).rejects.toMatchObject({ code: 'NAO_ENCONTRADO' })
   })
 
-  it('cliente não altera cobrança nem reserva diretamente, mesmo com SQL', async () => {
-    const [anaBooking] = await q<{ id: string }>(`SELECT id FROM bookings WHERE customer_id = $1 AND status = 'confirmada' LIMIT 1`, [ana.id])
-    const changed = await withTx({ kind: 'usuario', userId: ana.id, role: 'cliente' }, async (tx) => ({
-      b: (await tx.query(`UPDATE bookings SET maintenance_alert = true WHERE id = $1`, [anaBooking!.id])).rowCount,
-      c: (await tx.query(`UPDATE charges SET status = 'paga' WHERE booking_id = $1 AND status = 'pendente'`, [anaBooking!.id])).rowCount,
-    }))
-    expect(changed).toEqual({ b: 0, c: 0 })
+  it('o navegador não lê nem grava o banco diretamente: as regras negam tudo', async () => {
+    const [anaBooking] = await docs('bookings', ['customerId', '==', ana.id])
+    expect(await browserGet(`bookings/${anaBooking!._id}`)).toBe(403)
+    expect(await browserGet(`users/${ana.id}`)).toBe(403)
+    expect(await browserGet('charges')).toBe(403)
+    expect(await browserPatch(`bookings/${anaBooking!._id}`, { status: { stringValue: 'confirmada' } })).toBe(403)
+    expect(await browserPatch(`users/${ana.id}`, { role: { stringValue: 'admin' } })).toBe(403)
   })
 
   it('cliente sem e-mail verificado não bloqueia recursos', async () => {
@@ -266,11 +256,11 @@ describe('isolamento entre contas', () => {
       .rejects.toMatchObject({ code: 'EMAIL_NAO_VERIFICADO' })
   })
 
-  it('financeiro vê todas as cobranças; cliente não abre o simulador de estorno', async () => {
-    const n = await withTx({ kind: 'usuario', userId: financeiro.id, role: 'financeiro' }, async (tx) =>
-      (await tx.query('SELECT count(*)::int AS n FROM charges')).rows[0].n)
-    expect(n).toBeGreaterThan(3)
-    const [c] = await q<{ id: string }>(`SELECT id FROM charges LIMIT 1`)
-    await expect(simulateRefundConfirmation(ana, c!.id)).rejects.toMatchObject({ code: 'SEM_PERMISSAO' })
+  it('financeiro vê todas as cobranças; cliente não abre o financeiro nem o simulador de estorno', async () => {
+    const overview = await financeOverview(financeiro, dates[0]!, dates[11]!)
+    expect(overview.charges.length).toBeGreaterThan(3)
+    await expect(financeOverview(ana, dates[0]!, dates[11]!)).rejects.toMatchObject({ code: 'SEM_PERMISSAO' })
+    const [c] = await docs('charges')
+    await expect(simulateRefundConfirmation(ana, c!._id)).rejects.toMatchObject({ code: 'SEM_PERMISSAO' })
   })
 })
