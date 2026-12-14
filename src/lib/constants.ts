@@ -1,21 +1,15 @@
 // Constantes da identidade Laplace (espelham src/styles/laplace.css).
+// Paleta oficial da marca (Laplace/Leia-me.txt). Contrastes em docs/DESIGN-SYSTEM.md.
 
 export const LAPLACE_COLORS = {
-  primary: '#1a2a4a', // Azul Corporativo
-  accent: '#b8860b', // Cobre
-  secondary: '#17b4a8', // Turquesa
-  neutral: '#f5f1e8', // Marfim
-  gray: '#6b7280', // Cinza
-} as const
-
-/** Tons derivados usados apenas para atingir contraste WCAG 4,5:1 em texto. */
-export const LAPLACE_ACCESSIBLE = {
-  azulProfundo: '#111c33',
-  cobreTexto: '#8a6408',
-  cobreClaro: '#d4a84a',
-  turquesaTexto: '#0b7068',
-  cinzaTexto: '#5a616d',
-  cinzaClaro: '#9aa3b2',
+  marinho: '#0a1b2c', // base: fundo, navegação
+  cobre: '#d8a171', // ação principal e marca
+  cobreEscuro: '#965427', // texto cobre sobre fundo claro
+  marfim: '#f6f4ef', // superfícies de leitura
+  petroleo: '#195966', // ação secundária, links e confirmação sobre claro
+  turquesa: '#90dad3', // destaque sobre o marinho
+  ardosia: '#4b6272', // texto secundário
+  divisoria: '#d4dfe1', // linhas e bordas
 } as const
 
 export const MOTION = {

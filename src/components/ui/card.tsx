@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
-/** Superfície de leitura (marfim). Com `blur`, vira o cartão flutuante de vidro sobre o azul. */
+/** Superfície de leitura (marfim). Com `blur`, vira o cartão flutuante de vidro sobre o marinho. */
 function Card({ className, blur = false, ...props }: React.ComponentProps<'div'> & { blur?: boolean }) {
   return (
     <div

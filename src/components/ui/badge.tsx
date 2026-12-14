@@ -9,12 +9,12 @@ const badgeVariants = cva(
   {
     variants: {
       tone: {
-        success: 'border-turquesa-700/30 bg-turquesa/15 text-turquesa-700',
-        warning: 'border-cobre-700/35 bg-cobre/15 text-cobre-700',
+        success: 'border-petroleo/30 bg-turquesa/15 text-petroleo',
+        warning: 'border-cobre-escuro/35 bg-cobre/15 text-cobre-escuro',
         danger: 'border-destructive/35 bg-destructive/10 text-destructive',
-        info: 'border-azul/25 bg-azul/8 text-azul',
-        neutral: 'border-cinza-600/30 bg-cinza/12 text-cinza-600',
-        maintenance: 'border-cinza-600/30 bg-cinza/12 text-cinza-600',
+        info: 'border-marinho/20 bg-marinho/6 text-marinho',
+        neutral: 'border-ardosia/30 bg-ardosia/12 text-ardosia',
+        maintenance: 'border-ardosia/30 bg-ardosia/12 text-ardosia',
       },
     },
     defaultVariants: { tone: 'neutral' },

@@ -1,36 +1,35 @@
-/* Laplace Engineering Club — tokens da identidade (Prompt-Laplace-Design-System.md).
-   As quatro cores-base são as do guia. Os tons derivados existem só para cumprir o contraste
-   WCAG que o mesmo guia exige (valores medidos em docs/DESIGN-SYSTEM.md). */
+/* Laplace Engineering Club — tokens da identidade oficial (Laplace/Leia-me.txt e Laplace/03-Interface/laplace.css).
+   Os documentos de design (DESIGN_SYSTEM_PHILOSOPHY, UI_UX_ENGINEERING_GUIDELINES, DESIGN_REFERENCE_LIBRARY)
+   entram como conceitos e padrões; a paleta é a da marca. Contrastes medidos em docs/DESIGN-SYSTEM.md. */
 :root {
-  /* Base obrigatória */
-  --lp-azul: #1a2a4a;
-  --lp-cobre: #b8860b;
-  --lp-marfim: #f5f1e8;
-  --lp-turquesa: #17b4a8;
-  --lp-cinza: #6b7280;
+  /* Marca */
+  --lp-marinho: #0a1b2c;
+  --lp-cobre: #d8a171;
+  --lp-cobre-escuro: #965427;
+  --lp-marfim: #f6f4ef;
+  --lp-petroleo: #195966;
+  --lp-turquesa: #90dad3;
+  --lp-ardosia: #4b6272;
+  --lp-divisoria: #d4dfe1;
+  --lp-branco: #ffffff;
 
-  /* Derivados para contraste */
-  --lp-azul-950: #111c33; /* texto sobre cobre/turquesa (5,2:1 / 6,2:1) */
-  --lp-azul-800: #22365e; /* superfície elevada sobre azul */
-  --lp-azul-700: #2c4475;
-  --lp-cobre-700: #8a6408; /* texto cobre sobre marfim (4,8:1) */
-  --lp-cobre-300: #d4a84a; /* texto cobre pequeno sobre azul (6,4:1) */
-  --lp-turquesa-700: #0b7068; /* texto turquesa sobre marfim (5,3:1) */
-  --lp-cinza-600: #5a616d; /* texto secundário sobre marfim (5,5:1) */
-  --lp-cinza-300: #9aa3b2; /* texto secundário sobre azul (5,6:1) */
-  --lp-marfim-200: #ebe4d4;
-  --lp-marfim-300: #d9cfba;
-  --lp-tijolo: #9b2c1f; /* ação destrutiva (sempre com rótulo e ícone) */
+  /* Apoio derivado da marca (superfícies e texto secundário) */
+  --lp-marinho-2: #13293d; /* superfície elevada sobre marinho */
+  --lp-marinho-3: #1d3a52;
+  --lp-ardosia-clara: #a9bac6; /* texto secundário sobre marinho (8,7:1) */
+  --lp-marfim-2: #eeebe3;
+  --lp-marfim-3: #ddd8cc;
+  --lp-vermelho: #8f2a22; /* ação destrutiva (sempre com rótulo e ícone) */
 
-  /* Movimento: toda animação responde a uma mudança de estado */
+  /* Movimento: toda animação responde a uma mudança de estado; só transform e opacity */
   --lp-ease: cubic-bezier(0.17, 0.67, 0.83, 0.67);
   --lp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --lp-fast: 150ms;
   --lp-standard: 300ms;
   --lp-slow: 500ms;
 
-  /* Vidro: só em elementos flutuantes (cartão de reserva, sobreposições, dicas) */
-  --lp-glass-bg: rgba(26, 42, 74, 0.85);
-  --lp-glass-border: rgba(184, 134, 11, 0.3);
+  /* Vidro: só em elementos flutuantes (resumo da reserva, menu, sobreposições) */
+  --lp-glass-bg: rgba(10, 27, 44, 0.86);
+  --lp-glass-border: rgba(216, 161, 113, 0.32);
   --lp-glass-blur: 16px;
 }

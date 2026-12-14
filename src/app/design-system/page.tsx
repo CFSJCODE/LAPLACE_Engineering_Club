@@ -13,19 +13,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 export const metadata: Metadata = { title: 'Sistema de design', robots: { index: false } }
 
 const SWATCHES = [
-  { name: 'Azul Corporativo', hex: '#1a2a4a', role: 'Base: fundo, navegação, barras laterais', fg: '#f5f1e8', ratio: '12,6:1 com marfim' },
-  { name: 'Marfim', hex: '#f5f1e8', role: 'Superfícies de leitura e texto sobre azul', fg: '#111c33', ratio: '15,2:1 com azul profundo' },
-  { name: 'Cobre', hex: '#b8860b', role: 'Ação principal, foco, destaque', fg: '#111c33', ratio: '5,2:1 com azul profundo' },
-  { name: 'Turquesa', hex: '#17b4a8', role: 'Ação secundária, confirmação', fg: '#111c33', ratio: '6,2:1 com azul profundo' },
-  { name: 'Cinza', hex: '#6b7280', role: 'Bordas e elementos gráficos', fg: '#ffffff', ratio: '4,8:1 com branco' },
-]
-
-const DERIVED = [
-  { name: 'Cobre texto', hex: '#8a6408', use: 'Texto cobre sobre marfim', ratio: '4,8:1' },
-  { name: 'Turquesa texto', hex: '#0b7068', use: 'Texto turquesa sobre marfim', ratio: '5,3:1' },
-  { name: 'Cinza texto', hex: '#5a616d', use: 'Texto secundário sobre marfim', ratio: '5,5:1' },
-  { name: 'Cobre claro', hex: '#d4a84a', use: 'Texto cobre pequeno sobre azul', ratio: '6,4:1' },
-  { name: 'Azul profundo', hex: '#111c33', use: 'Texto sobre cobre e turquesa', ratio: '5,2:1 / 6,2:1' },
+  { name: 'Marinho', hex: '#0a1b2c', role: 'Base: fundo, navegação, hero', fg: '#f6f4ef', ratio: '15,8:1 com marfim' },
+  { name: 'Marfim', hex: '#f6f4ef', role: 'Superfícies de leitura', fg: '#0a1b2c', ratio: '15,8:1 com marinho' },
+  { name: 'Cobre', hex: '#d8a171', role: 'Ação principal e marca', fg: '#0a1b2c', ratio: '7,7:1 com marinho' },
+  { name: 'Cobre escuro', hex: '#965427', role: 'Texto cobre sobre claro', fg: '#f6f4ef', ratio: '5,3:1 com marfim' },
+  { name: 'Petróleo', hex: '#195966', role: 'Ação secundária, links, confirmação', fg: '#f6f4ef', ratio: '7,2:1 com marfim' },
+  { name: 'Turquesa', hex: '#90dad3', role: 'Destaque e foco sobre o marinho', fg: '#0a1b2c', ratio: '10,9:1 com marinho' },
+  { name: 'Ardósia', hex: '#4b6272', role: 'Texto secundário', fg: '#f6f4ef', ratio: '5,8:1 com marfim' },
+  { name: 'Divisória', hex: '#d4dfe1', role: 'Linhas e bordas', fg: '#0a1b2c', ratio: 'uso não textual' },
 ]
 
 function Section({ title, children, note }: { title: string; note?: string; children: React.ReactNode }) {
@@ -44,11 +39,11 @@ export default function DesignSystemPage() {
   return (
     <PageShell
       title="Sistema de design"
-      lead="Tokens e componentes base da Laplace, sobre shadcn/ui e Tailwind. Hierarquia 60/30/10: azul como base, marfim nas superfícies, cobre e turquesa nos destaques."
+      lead="Tokens e componentes base da Laplace, sobre shadcn/ui e Tailwind. Paleta oficial da marca. Hierarquia 60/30/10: marinho como base, marfim nas superfícies, cobre e turquesa nos destaques."
     >
       <div className="flex flex-col gap-14">
-        <Section title="Cores" note="As quatro cores-base são obrigatórias. Os tons derivados existem só para texto, onde a cor-base não alcança 4,5:1.">
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Section title="Cores" note="Paleta oficial da marca. Cada par de texto foi medido: todos passam de 4,5:1 sem tons inventados.">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {SWATCHES.map((s) => (
               <li key={s.hex} className="overflow-hidden rounded-xl border border-ink-line">
                 <div className="flex h-24 items-end p-3 font-heading font-bold" style={{ background: s.hex, color: s.fg }}>
@@ -58,30 +53,11 @@ export default function DesignSystemPage() {
                   <span className="font-bold">{s.name}</span>
                   <span className="font-mono text-xs text-ink-muted">{s.hex}</span>
                   <span className="text-xs text-ink-muted">{s.role}</span>
-                  <span className="text-xs text-cobre-300">{s.ratio}</span>
+                  <span className="text-xs text-cobre">{s.ratio}</span>
                 </div>
               </li>
             ))}
           </ul>
-          <Card>
-            <CardTitle className="text-lg">Tons derivados para contraste</CardTitle>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {DERIVED.map((d) => (
-                <li key={d.hex} className="flex items-center gap-3">
-                  <span className="size-10 shrink-0 rounded-md border" style={{ background: d.hex }} aria-hidden />
-                  <span className="flex flex-col text-sm">
-                    <span className="font-bold" style={{ color: d.hex === '#d4a84a' ? undefined : d.hex }}>
-                      {d.name}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {d.hex} · {d.ratio}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{d.use}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
         </Section>
 
         <Section title="Tipografia" note="Space Grotesk nos títulos, Manrope no texto e IBM Plex Mono em dados (códigos de reserva, valores, horários).">
@@ -95,7 +71,7 @@ export default function DesignSystemPage() {
           </Card>
         </Section>
 
-        <Section title="Botões" note="Primário cobre para a ação que avança. Secundário turquesa para a alternativa. Alvos de 44px (lei de Fitts).">
+        <Section title="Botões" note="Primário cobre para a ação que avança. Secundário petróleo para a alternativa (turquesa sobre o marinho). Alvos de 44px (lei de Fitts).">
           <Card>
             <div className="flex flex-wrap items-center gap-3">
               <Button>Ver disponibilidade</Button>
@@ -113,10 +89,10 @@ export default function DesignSystemPage() {
             </div>
           </Card>
           <div className="flex flex-wrap gap-3">
-            <Button>Primário sobre azul</Button>
-            <Button variant="secondary">Secundário sobre azul</Button>
-            <Button variant="outline-ink">Contorno sobre azul</Button>
-            <Button variant="ghost-ink">Discreto sobre azul</Button>
+            <Button>Primário sobre o marinho</Button>
+            <Button variant="secondary-ink">Secundário sobre o marinho</Button>
+            <Button variant="outline-ink">Contorno sobre o marinho</Button>
+            <Button variant="ghost-ink">Discreto sobre o marinho</Button>
           </div>
         </Section>
 
@@ -147,7 +123,7 @@ export default function DesignSystemPage() {
           </Card>
         </Section>
 
-        <Section title="Campos" note="Foco com anel cobre. Erros ligados ao campo por aria-describedby.">
+        <Section title="Campos" note="Foco com borda petróleo. Erros ligados ao campo por aria-describedby.">
           <Card>
             <div className="grid gap-5 md:grid-cols-2">
               <Field id="ds-nome" label="Nome do projeto" hint="Aparece na sua agenda.">
@@ -173,7 +149,7 @@ export default function DesignSystemPage() {
           </Card>
         </Section>
 
-        <Section title="Abas" note="Sublinhado cobre que desliza em 300ms.">
+        <Section title="Abas" note="Sublinhado cobre que desliza em 300ms, só com transform.">
           <Card>
             <Tabs defaultValue="bancada">
               <TabsList aria-label="Diárias">
@@ -208,7 +184,7 @@ export default function DesignSystemPage() {
                 <CardDescription>BC-01 · terça, 15 de dezembro</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-mono text-2xl text-cobre-300">R$ 159,00</p>
+                <p className="font-mono text-2xl text-cobre">R$ 159,00</p>
               </CardContent>
             </Card>
           </div>

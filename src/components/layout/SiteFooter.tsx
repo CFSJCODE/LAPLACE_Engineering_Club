@@ -1,6 +1,6 @@
 export function SiteFooter() {
   return (
-    <footer className="border-t border-ink-line bg-azul-950">
+    <footer className="border-t border-ink-line bg-marinho">
       <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-10 sm:px-6 md:grid-cols-[auto_1fr] md:items-end md:gap-16">
         <div className="flex flex-col gap-3">
           <img src="/brand/Laplace-Inversa.svg" alt="Laplace Engineering Club" width={172} height={33} className="h-8 w-auto self-start" />

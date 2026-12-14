@@ -38,7 +38,7 @@ export default async function DemoEmailsPage({ searchParams }: Props) {
       </form>
       {mails.length === 0 ? (
         <Card className="items-start">
-          <Mail className="size-6 text-cinza-600" aria-hidden />
+          <Mail className="size-6 text-ardosia" aria-hidden />
           <p className="font-semibold">Nenhuma mensagem {para ? `para ${para}` : 'ainda'}.</p>
           <p className="text-sm text-muted-foreground">Crie uma conta ou peça a redefinição de senha para ver a mensagem aqui.</p>
         </Card>

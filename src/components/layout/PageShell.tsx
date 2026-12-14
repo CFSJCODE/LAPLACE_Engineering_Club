@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-/** Faixa de título sobre o azul + área de conteúdo. Mantém o 60/30/10 em todas as páginas. */
+/** Faixa de título sobre o marinho + área de conteúdo. Mantém o 60/30/10 em todas as páginas. */
 export function PageShell({
   title,
   lead,

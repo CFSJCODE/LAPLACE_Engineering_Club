@@ -30,7 +30,7 @@ export default async function EntrarPage({ searchParams }: Props) {
       description={
         <>
           Ainda não tem conta?{' '}
-          <Link className="font-semibold text-cobre-700 underline-offset-4 hover:underline" href={`/criar-conta?next=${encodeURIComponent(next)}`}>
+          <Link className="font-semibold text-petroleo underline-offset-4 hover:underline" href={`/criar-conta?next=${encodeURIComponent(next)}`}>
             Criar conta
           </Link>
         </>
@@ -40,7 +40,7 @@ export default async function EntrarPage({ searchParams }: Props) {
           <Card blur className="gap-3">
             <h2 className="text-lg">Contas de demonstração</h2>
             <p className="text-sm text-ink-muted">
-              Dados sintéticos. Todas usam a senha <span className="font-mono text-cobre-300">laplace-demo-2026</span>.
+              Dados sintéticos. Todas usam a senha <span className="font-mono text-cobre">laplace-demo-2026</span>.
             </p>
             <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-y-2">
               {DEMO.map(([role, email]) => (

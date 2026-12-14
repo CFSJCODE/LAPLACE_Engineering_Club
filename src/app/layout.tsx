@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   icons: { icon: '/brand/Laplace-Simbolo-Cobre.svg' },
 }
 
-export const viewport: Viewport = { themeColor: '#1a2a4a' }
+export const viewport: Viewport = { themeColor: '#0a1b2c' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser()
@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Pular para o conteúdo
         </a>
         {isDemoMode() && (
-          <div role="note" className="bg-cobre text-azul-950">
+          <div role="note" className="bg-cobre text-marinho">
             <p className="mx-auto max-w-[1200px] px-4 py-1.5 text-xs font-semibold sm:px-6">
               Ambiente de demonstração com dados sintéticos. Pagamentos e e-mails são simulados e nenhum valor é cobrado.
             </p>

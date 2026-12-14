@@ -19,7 +19,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
       data-slot="tabs-trigger"
       className={cn(
         'relative -mb-px px-4 py-2.5 text-sm font-bold text-muted-foreground transition-colors duration-300 ease-laplace hover:text-card-foreground',
-        "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-cobre after:transition-transform after:duration-300 after:ease-laplace after:content-['']",
+        "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-cobre-escuro after:transition-transform after:duration-300 after:ease-laplace after:content-['']",
         'data-[state=active]:text-card-foreground data-[state=active]:after:scale-x-100',
         className,
       )}
