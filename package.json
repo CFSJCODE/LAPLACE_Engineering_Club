@@ -5,7 +5,7 @@
   "description": "Laplace Engineering Club: laboratório de engenharia por diária (demonstração de portfólio).",
   "type": "module",
   "engines": {
-    "node": ">=20.9"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev -p 3100",
