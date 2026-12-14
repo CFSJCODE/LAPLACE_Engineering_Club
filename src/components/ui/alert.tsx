@@ -3,14 +3,15 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { CircleCheck, TriangleAlert, Info, CircleX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+// Fundos sólidos e claros: o alerta mantém o contraste tanto no marinho quanto no marfim.
 // Sucesso turquesa, aviso/erro com borda cobre ou tijolo. Sempre com ícone e título.
 const alertVariants = cva('relative flex gap-3 rounded-lg border-l-4 border p-4 text-sm [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0', {
   variants: {
     tone: {
-      success: 'border-petroleo/30 border-l-petroleo bg-turquesa/15 text-marinho [&>svg]:text-petroleo',
-      info: 'border-marinho/15 border-l-marinho-3 bg-white/70 text-marinho [&>svg]:text-marinho-3',
-      warning: 'border-cobre/35 border-l-cobre bg-cobre/10 text-marinho [&>svg]:text-cobre-escuro',
-      danger: 'border-destructive/30 border-l-destructive bg-destructive/8 text-marinho animate-shake [&>svg]:text-destructive',
+      success: 'border-petroleo/30 border-l-petroleo bg-[#dff2ef] text-marinho [&>svg]:text-petroleo',
+      info: 'border-marinho/15 border-l-marinho-3 bg-marfim text-marinho [&>svg]:text-marinho-3',
+      warning: 'border-cobre/35 border-l-cobre bg-[#f7eadb] text-marinho [&>svg]:text-cobre-escuro',
+      danger: 'border-destructive/30 border-l-destructive bg-[#f6e3e0] text-marinho animate-shake [&>svg]:text-destructive',
     },
   },
   defaultVariants: { tone: 'info' },

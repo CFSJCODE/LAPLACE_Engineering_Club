@@ -49,7 +49,7 @@ export default async function DisponibilidadePage({ searchParams }: Props) {
           <NativeSelect name="data" defaultValue={date}>
             {!dates.includes(date) && <option value={date}>{formatBusinessDate(date)}</option>}
             {dates.map((d) => (
-              <option key={d} value={d}>{formatBusinessDate(d)}</option>
+              <option key={d} value={d}>{formatBusinessDate(d, 'weekday')}, {formatBusinessDate(d, 'short')}</option>
             ))}
           </NativeSelect>
         </label>

@@ -3,18 +3,19 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { CircleCheck, Wrench, Clock, CircleX, Info, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+// Fundos sólidos: o selo tem o mesmo contraste sobre o marinho e sobre o marfim.
 // Estado nunca só por cor: todo selo leva ícone e rótulo.
 const badgeVariants = cva(
   'inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold [&_svg]:size-3.5 [&_svg]:shrink-0',
   {
     variants: {
       tone: {
-        success: 'border-petroleo/30 bg-turquesa/15 text-petroleo',
-        warning: 'border-cobre-escuro/35 bg-cobre/15 text-cobre-escuro',
-        danger: 'border-destructive/35 bg-destructive/10 text-destructive',
-        info: 'border-marinho/20 bg-marinho/6 text-marinho',
-        neutral: 'border-ardosia/30 bg-ardosia/12 text-ardosia',
-        maintenance: 'border-ardosia/30 bg-ardosia/12 text-ardosia',
+        success: 'border-petroleo/30 bg-[#dff2ef] text-petroleo',
+        warning: 'border-cobre-escuro/35 bg-[#f7eadb] text-cobre-escuro',
+        danger: 'border-destructive/35 bg-[#f6e3e0] text-destructive',
+        info: 'border-marinho/20 bg-[#e7ebef] text-marinho',
+        neutral: 'border-ardosia/30 bg-[#eceeef] text-ardosia',
+        maintenance: 'border-ardosia/30 bg-[#eceeef] text-ardosia',
       },
     },
     defaultVariants: { tone: 'neutral' },

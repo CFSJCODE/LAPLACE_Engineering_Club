@@ -82,7 +82,7 @@ export default async function ReservaPage({ params }: Props) {
             <Alert key={a.createdAt} tone="warning" title="Aviso de manutenção"><p>{a.message}</p></Alert>
           ))}
 
-          {holding && (
+          {holding && b.customerId === user.id && (
             <Card>
               <CardHeader>
                 <CardTitle>Pagamento</CardTitle>
@@ -135,7 +135,7 @@ export default async function ReservaPage({ params }: Props) {
             </Card>
           )}
 
-          {demo && (holding || pendingUpgrade || (b.status === 'expirada' && lastDaily)) && (
+          {demo && b.customerId === user.id && (holding || pendingUpgrade || (b.status === 'expirada' && lastDaily)) && (
             <Card blur>
               <CardHeader>
                 <CardTitle className="text-marfim">Simulador do provedor</CardTitle>
@@ -160,7 +160,7 @@ export default async function ReservaPage({ params }: Props) {
             </Card>
           )}
 
-          {['aguardando_pagamento', 'confirmada'].includes(b.status) && (
+          {['aguardando_pagamento', 'confirmada'].includes(b.status) && (b.customerId === user.id || user.role === 'operacao' || user.role === 'admin') && (
             <Card>
               <CardHeader>
                 <CardTitle>Cancelar</CardTitle>
