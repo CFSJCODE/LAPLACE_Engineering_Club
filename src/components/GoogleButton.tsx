@@ -40,7 +40,9 @@ function errorMessage(err: unknown): string | null {
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null
   if (code === 'auth/account-exists-with-different-credential') return 'Este e-mail já tem conta com senha. Entre com e-mail e senha.'
   if (err instanceof Error && !code) return err.message
-  return 'Não foi possível entrar com o Google. Tente de novo.'
+  console.error('Entrar com Google', err)
+  // O código ajuda o suporte a achar a causa sem expor nada sensível.
+  return `Não foi possível entrar com o Google. Tente de novo. (código: ${code.replace('auth/', '') || 'desconhecido'})`
 }
 
 export function GoogleButton({ next, label = 'Entrar com Google' }: { next: string; label?: string }) {
