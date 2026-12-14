@@ -24,3 +24,7 @@ Thumbs.db
 .next/
 next-env.d.ts
 *.tsbuildinfo
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
