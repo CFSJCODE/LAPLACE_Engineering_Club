@@ -55,3 +55,14 @@ export function writeCatalog(db: Firestore, batch: WriteBatch, validFrom: number
   })
   batch.set(db.doc('policies/v1-demo'), { ...POLICY, validFrom })
 }
+
+/** Equipamentos simulados de referência para o painel técnico (5 workstations, a impressora 3D e o nobreak). */
+export const SIMULATED_DEVICES = [
+  { id: 'sim-nobreak', kind: 'nobreak', name: 'Nobreak principal', location: 'Rack' },
+  { id: 'sim-p2s', kind: 'impressora', name: 'Bambu Lab P2S (AMS 2 Pro)', location: 'Área de fabricação' },
+  ...['PC-01', 'PC-02', 'BC-01', 'BC-02', 'BC-03'].map((code) => ({ id: `sim-${code.toLowerCase()}`, kind: 'workstation', name: `Workstation ${code}`, location: `Estação ${code}` })),
+] as const
+
+export function simulatedDeviceDoc(d: (typeof SIMULATED_DEVICES)[number]) {
+  return { kind: d.kind, name: d.name, location: d.location, simulated: true, tokenHash: null, tokenHint: null, lastSeenAt: null, reading: null, job: null, onBatterySince: null, createdAt: Date.now() }
+}

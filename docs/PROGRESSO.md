@@ -27,7 +27,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | E-mails | **simulado** | caixa em `/demo/emails` |
 | Varredura periódica de bloqueios | não validado | `instrumentation.ts`; a varredura em si é testada |
 | Telas em 390 e 1440 px sem rolagem horizontal | verificado | `docs/evidencias/*` e medição no navegador (375 px) |
-| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 52 testes, build ok |
+| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 64 testes, build ok |
 
 ## Módulos seguintes
 
@@ -61,4 +61,9 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Visão geral da administração, reservas, pessoas e papéis, preços e custos, registro de ações | Verificado; permissões cobertas por teste |
 | Tabelas de preço versionadas criadas pelo painel, sem editar as anteriores | Verificado por teste |
 | Faturamento e margem com impostos, taxas, custo variável e fixo, gráfico diário | Verificado; cálculo coberto por teste unitário |
+| Painel técnico (workstations, impressora 3D, nobreak) com alertas e eventos de queda de energia | Verificado em 1440 px e 390 px; cálculos e recebimento cobertos por teste |
+| Recebimento de leituras com chave por equipamento (só o hash no banco, troca invalida a anterior) | Verificado por teste |
+| Coletor das workstations (`coletores/workstation.ps1`) | Verificado enviando dados reais desta máquina ao ambiente local |
+| Ponte da impressora Bambu (MQTT LAN) e do nobreak (NUT) | Escrita e conferida por sintaxe; falta testar com os aparelhos reais |
+| Equipamentos reais ligados ao painel | Pendente: o laboratório ainda não opera; o painel mostra dados simulados identificados |
 | Fabricação e clube (próximos módulos) | Pendente |

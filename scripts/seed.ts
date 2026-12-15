@@ -7,7 +7,7 @@ import { initializeApp, getApps, deleteApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
 import { businessToday, upcomingBookableDates, addDays } from '../src/domain/dates'
-import { RESOURCES, writeCatalog, PRICE_VERSION_ID as pvId, PRICES_V2, POLICY as policyBase } from './catalog-data'
+import { RESOURCES, writeCatalog, SIMULATED_DEVICES, simulatedDeviceDoc, PRICE_VERSION_ID as pvId, PRICES_V2, POLICY as policyBase } from './catalog-data'
 
 const root = path.resolve(import.meta.dirname, '..')
 if (existsSync(path.join(root, '.env.local'))) process.loadEnvFile(path.join(root, '.env.local'))
@@ -50,6 +50,7 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
   const batch = db.batch()
 
   writeCatalog(db, batch, catalogFrom)
+  for (const d of SIMULATED_DEVICES) batch.set(db.doc(`devices/${d.id}`), simulatedDeviceDoc(d))
   batch.set(db.doc('counters/bookings'), { next: 1001 })
   const policy = policyBase
 

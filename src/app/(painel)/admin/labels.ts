@@ -23,6 +23,9 @@ export const ACTION_LABEL: Record<string, string> = {
   exportacao_financeira: 'Exportação financeira',
   tabela_precos_criada: 'Tabela de preços criada',
   parametros_custo_alterados: 'Parâmetros de custo alterados',
+  equipamento_cadastrado: 'Equipamento cadastrado',
+  chave_equipamento_trocada: 'Chave de equipamento trocada',
+  equipamento_removido: 'Equipamento removido',
 }
 
 export function actionLabel(action: string): string {
@@ -37,4 +40,4 @@ export function auditWhen(iso: string): string {
 }
 
 /** Ações sensíveis: mudam acesso, dinheiro ou preço. */
-export const SENSITIVE = new Set(['papel_alterado', 'papel_definido', 'tabela_precos_criada', 'parametros_custo_alterados', 'estorno_solicitado', 'exportacao_financeira', 'reserva_cancelada'])
+export const SENSITIVE = new Set(['papel_alterado', 'papel_definido', 'tabela_precos_criada', 'parametros_custo_alterados', 'estorno_solicitado', 'exportacao_financeira', 'reserva_cancelada', 'equipamento_cadastrado', 'chave_equipamento_trocada', 'equipamento_removido'])

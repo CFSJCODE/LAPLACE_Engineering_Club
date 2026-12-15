@@ -1,0 +1,9 @@
+{
+  "name": "laplace-ponte",
+  "private": true,
+  "type": "module",
+  "description": "Ponte local: lê a impressora Bambu Lab (MQTT na rede local) e o nobreak (NUT) e envia ao painel técnico.",
+  "scripts": { "start": "node ponte.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "mqtt": "^5.10.0" }
+}

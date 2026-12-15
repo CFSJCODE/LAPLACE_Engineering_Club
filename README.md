@@ -6,7 +6,7 @@
 
 [![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
 ![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-52%20aprovados-2EAD33?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-64%20aprovados-2EAD33?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
@@ -67,6 +67,8 @@ A plataforma tem uma área pública e um painel interno. O painel mostra a cada 
 | **Pessoas e papéis** | Administração | Clientes e equipe, e-mail confirmado, número de reservas e troca de papel registrada (ninguém muda o próprio papel) |
 | **Preços e custos** | Administração | Tabelas de preço versionadas com data de início (reservas mantêm a tabela com que foram feitas) e parâmetros de custo do faturamento |
 | **Registro de ações** | Administração | Quem fez o quê e quando, com filtro por ação e destaque das ações sensíveis |
+| **Equipamentos monitorados** | Administração | Cadastro de workstations, impressora 3D e nobreak com chave própria por equipamento (mostrada uma vez, guardada como hash) e troca de chave |
+| **Painel técnico** | Recepção e administração | Atualiza a cada 15 s. Workstations: CPU, GPU, temperaturas, memória, disco, tempo ligada, instalação e última atualização do Windows. Impressora 3D: estado, início, agora, tempo restante, previsão de término, camadas, temperaturas, filamento no rolo, umidade e temperatura do filamento, gasto e previsão até o fim em g/kg e %. Nobreak: queda de energia, bateria, carregando, autonomia, tensões e carga. Alertas e eventos recentes |
 | **Operação** | Recepção | Agenda do dia, conferência de equipamentos, entrada e saída, manutenção com aviso às reservas afetadas |
 | **Faturamento e margem** | Financeiro | Receita bruta, impostos, taxas por forma de pagamento, custo variável, custo fixo rateado, margem e resultado, receita por dia e por diária, com períodos prontos |
 | **Cobranças e conciliação** | Financeiro | Cobranças e eventos do provedor, conciliação, estornos e exportação CSV |
@@ -180,7 +182,7 @@ Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 ```powershell
 npm run typecheck   # TypeScript estrito
 npm run lint        # ESLint
-npm test            # 52 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm test            # 64 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
 npm run build       # build de produção
 ```
 

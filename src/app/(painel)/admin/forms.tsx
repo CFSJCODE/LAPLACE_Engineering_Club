@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { roleAction, priceVersionAction, financeParamsAction } from './actions'
+import { roleAction, priceVersionAction, financeParamsAction, deviceAction } from './actions'
 import { initialState, type ActionState } from '@/lib/action-state'
 import { SubmitButton, FormMessage } from '@/components/forms'
 import { Input, NativeSelect } from '@/components/ui/input'
@@ -74,5 +74,55 @@ export function FinanceParamsForm({ values }: { values: Record<string, string> }
       </div>
       <SubmitButton pendingLabel="Salvando…" variant="secondary" className="w-fit">Salvar parâmetros</SubmitButton>
     </form>
+  )
+}
+
+function TokenBox({ state }: { state: ActionState }) {
+  const token = typeof state.data?.token === 'string' ? state.data.token : null
+  if (!token) return null
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-cobre/50 bg-marinho p-3">
+      <p className="text-xs font-bold text-cobre">Chave do equipamento (aparece só agora)</p>
+      <input readOnly value={token} aria-label="Chave do equipamento" onFocus={(e) => e.currentTarget.select()} className="w-full rounded-md border border-ink-line bg-marinho px-3 py-2 font-mono text-sm" />
+      <p className="text-xs text-muted-foreground">Guarde no coletor do equipamento (variável LAPLACE_CHAVE). Ninguém consegue ver esta chave depois, nem a administração.</p>
+    </div>
+  )
+}
+
+export function DeviceCreateForm() {
+  const [state, action] = useActionState(deviceAction, initialState)
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="acao" value="criar" />
+      <FormMessage state={state} />
+      <TokenBox state={state} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="flex flex-col gap-1.5 text-sm font-bold">Tipo
+          <NativeSelect name="kind" defaultValue="workstation">
+            <option value="workstation">Workstation (Windows)</option>
+            <option value="impressora">Impressora 3D</option>
+            <option value="nobreak">Nobreak</option>
+          </NativeSelect>
+        </label>
+        <Field label="Nome" name="name" state={state} placeholder="Ex.: Workstation PC-01" required />
+        <Field label="Local" name="location" state={state} placeholder="Ex.: Estação PC-01" />
+      </div>
+      <SubmitButton pendingLabel="Cadastrando…" className="w-fit">Cadastrar e gerar chave</SubmitButton>
+    </form>
+  )
+}
+
+export function DeviceRowActions({ id, simulated }: { id: string; simulated: boolean }) {
+  const [state, action] = useActionState(deviceAction, initialState)
+  return (
+    <div className="flex flex-col gap-2">
+      <form action={action} className="flex flex-wrap gap-2">
+        <input type="hidden" name="id" value={id} />
+        <SubmitButton size="sm" variant="outline" name="acao" value="trocar_chave" pendingLabel="Gerando…">{simulated ? 'Ligar equipamento real' : 'Trocar chave'}</SubmitButton>
+        <SubmitButton size="sm" variant="ghost" name="acao" value="remover" pendingLabel="Removendo…">Remover</SubmitButton>
+      </form>
+      {state.message && !state.data && <p className={state.ok ? 'text-xs text-turquesa' : 'text-xs text-[#e8988d]'} role="status">{state.message}</p>}
+      <TokenBox state={state} />
+    </div>
   )
 }
