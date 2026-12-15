@@ -1,4 +1,4 @@
-// Configuração de referência das workstations das estações (Projeto, Bancada e Instrumentação).
+// Configuração de referência das workstations das estações (Projeto e Execução e Testes).
 // É a especificação planejada para o espaço, que ainda não está em operação: não indica estoque,
 // parceria nem disponibilidade real. Programas licenciados não fazem parte do anúncio.
 

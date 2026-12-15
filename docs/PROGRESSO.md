@@ -70,4 +70,5 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Assinatura VIP mensal e anual: pagamento simulado pelo webhook, créditos por ciclo, desconto, agenda de 90 dias, 8 vagas | Verificado em 1440 px e 390 px; regras cobertas por testes unitários e de banco |
 | Faturamento com a assinatura em parcelas mensais e o custo das diárias por crédito | Verificado por teste |
 | Passe de entrada por QR code e leitura pela câmera na recepção | Verificado no navegador colando o conteúdo do QR; leitura pela câmera depende de dispositivo com câmera; regras cobertas por testes de banco |
+| Tabela v4: plano único Execução e Testes com bancada completa (instrumentos, ferramentas, acessórios e insumos em cada bancada); Instrumentação encerrado; VIP recalculado | Verificado no navegador; regras cobertas por testes |
 | Fabricação e clube (próximos módulos) | Pendente |

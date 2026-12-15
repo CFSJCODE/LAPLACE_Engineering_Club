@@ -23,7 +23,7 @@ export default async function VipPage() {
   const [user, prices, settings] = await Promise.all([currentUser(), currentPrices(), loadSettings()])
   const status = user ? await vipStatus(user) : null
   const vip = prices.vip
-  const tabela = Object.fromEntries(prices.plans.map((p) => [p.code, p.price])) as Record<'projeto' | 'bancada' | 'instrumentacao', number>
+  const tabela = Object.fromEntries(prices.plans.map((p) => [p.code, p.price])) as Record<'projeto' | 'bancada', number>
 
   return (
     <PageShell
@@ -82,9 +82,8 @@ export default async function VipPage() {
                   </p>
                   <ul className="flex flex-col gap-2 text-sm">
                     {[
-                      `${t.creditsPerCycle} diárias por mês já pagas, em Projeto ou Bancada`,
-                      `Cada diária inclusa sai por ${formatBRL(perDay)}, ${pct(saving)} abaixo da Bancada avulsa`,
-                      `Instrumentação com crédito: só a diferença (${formatBRL(Math.round((tabela.instrumentacao - tabela[t.creditPlan]) * (1 - t.discount)))})`,
+                      `${t.creditsPerCycle} diárias por mês já pagas, em Projeto ou em Execução e Testes`,
+                      `Cada diária inclusa sai por ${formatBRL(perDay)}, ${pct(saving)} abaixo da diária avulsa de ${PLAN_LABEL[t.creditPlan]}`,
                       `${pct(t.discount)} de desconto nas diárias além das inclusas`,
                       `Agenda aberta ${t.horizonDays} dias à frente (avulsas: ${settings.horizonDays})`,
                       'Cancelou até 24 horas antes? O crédito volta para o ciclo',

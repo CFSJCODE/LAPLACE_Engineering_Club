@@ -29,12 +29,12 @@ const liveLocks = async (resource: string, date: string) =>
   (await docs<{ status: string; expiresAt: number | null; bookingId: string }>('allocations', ['resourceCode', '==', resource], ['date', '==', date]))
     .filter((l) => l.status === 'ativa' || (l.expiresAt ?? 0) > Date.now())
 
-describe('disputa pelo último osciloscópio', () => {
+describe('disputa pela mesma bancada', () => {
   it('em várias rodadas, só uma sessão obtém a reserva e a perdedora não deixa recursos presos', async () => {
     for (const date of futureDates(5)) {
       const results = await Promise.allSettled([
-        createHold(ana, { stationId: 'BC-02', date, plan: 'instrumentacao', policyAccepted: true }, a.store),
-        createHold(bruno, { stationId: 'BC-03', date, plan: 'instrumentacao', policyAccepted: true }, b.store),
+        createHold(ana, { stationId: 'BC-02', date, plan: 'bancada', policyAccepted: true }, a.store),
+        createHold(bruno, { stationId: 'BC-02', date, plan: 'bancada', policyAccepted: true }, b.store),
       ])
       const ok = results.filter((r) => r.status === 'fulfilled')
       const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
@@ -43,23 +43,19 @@ describe('disputa pelo último osciloscópio', () => {
       expect(failed[0]!.reason).toBeInstanceOf(DomainError)
       expect((failed[0]!.reason as DomainError).code).toBe('INDISPONIVEL')
 
-      // Exatamente uma trava viva do osciloscópio na data.
-      expect(await liveLocks('OSC-01', date)).toHaveLength(1)
+      // Exatamente uma trava viva da bancada na data.
+      expect(await liveLocks('BC-02', date)).toHaveLength(1)
 
       // Nada ficou preso da transação perdedora: uma reserva aguardando na data, e todas as travas são dela.
       const waiting = (await docs<{ status: string }>('bookings', ['date', '==', date])).filter((x) => x.status === 'aguardando_pagamento')
       expect(waiting).toHaveLength(1)
-      // (os dados de demonstração têm uma reserva confirmada de Bruno no próximo dia útil, fora da disputa)
       const all = await docs<{ bookingId: string }>('allocations', ['date', '==', date], ['status', '==', 'bloqueada'])
       expect(all.every((l) => l.bookingId === waiting[0]!._id)).toBe(true)
 
-      // A estação da perdedora continua livre: o catálogo oferece Bancada e informa a falta do instrumento.
-      const loserStation = results[0]!.status === 'rejected' ? 'BC-02' : 'BC-03'
+      // As outras bancadas continuam livres para quem perdeu.
       const catalog = await loadCatalog(date)
-      const st = catalog.stations.find((s) => s.code === loserStation)!
-      expect(st.occupied).toBe(false)
-      expect(st.plans.find((p) => p.plan === 'bancada')!.status).toBe('disponivel')
-      expect(st.plans.find((p) => p.plan === 'instrumentacao')!.status).toBe('sem_instrumento')
+      expect(catalog.stations.find((s) => s.code === 'BC-02')!.occupied).toBe(true)
+      expect(catalog.stations.find((s) => s.code === 'BC-01')!.plans.find((p) => p.plan === 'bancada')!.status).toBe('disponivel')
     }
   })
 

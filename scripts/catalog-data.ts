@@ -2,22 +2,22 @@
 // Usado pela carga do emulador (seed.ts) e pela carga do projeto real (seed-catalogo.ts).
 import type { Firestore, WriteBatch } from 'firebase-admin/firestore'
 import { WORKSTATION_REFERENCIA, MONITOR_REFERENCIA } from '../src/domain/workstation'
+export { BENCH_KIT } from '../src/domain/bench'
 
 export const SOFTWARE = ['KiCad', 'FreeCAD', 'LTspice', 'Python', 'Arduino IDE']
 const WS = `Workstation de referência ${WORKSTATION_REFERENCIA.modelo} com monitor ${MONITOR_REFERENCIA.modelo.replace(' Thunderbolt Hub', '')}`
-const STATION_DESC = `${WS}, bancada antiestática, ferro de solda, fonte e multímetro.`
+const BENCH_DESC = `${WS}. Bancada completa de eletrônica: osciloscópio, gerador de funções, fonte, multímetro, medidor LCR, analisador lógico, estação de solda e de ar quente, microscópio, transformador isolador e extrator de fumaça, com acessórios e insumos.`
 
 export const RESOURCES = [
-  { code: 'BC-01', type: 'estacao', name: 'Bancada 01', description: STATION_DESC, maxTier: 3, restrictions: '' },
-  { code: 'BC-02', type: 'estacao', name: 'Bancada 02', description: STATION_DESC, maxTier: 3, restrictions: '' },
-  { code: 'BC-03', type: 'estacao', name: 'Bancada 03', description: STATION_DESC, maxTier: 3, restrictions: 'Sem exaustão dedicada: solda com fluxo sem chumbo apenas.' },
+  { code: 'BC-01', type: 'estacao', name: 'Bancada 01', description: BENCH_DESC, maxTier: 2, restrictions: '' },
+  { code: 'BC-02', type: 'estacao', name: 'Bancada 02', description: BENCH_DESC, maxTier: 2, restrictions: '' },
+  { code: 'BC-03', type: 'estacao', name: 'Bancada 03', description: BENCH_DESC, maxTier: 2, restrictions: '' },
   { code: 'PC-01', type: 'estacao', name: 'Projeto 01', description: `${WS} para modelagem e simulação. Sem bancada.`, maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
   { code: 'PC-02', type: 'estacao', name: 'Projeto 02', description: `${WS} para modelagem e simulação. Sem bancada.`, maxTier: 1, restrictions: 'Não comporta solda nem instrumentos.' },
-  { code: 'OSC-01', type: 'osciloscopio', name: 'Osciloscópio 01', description: 'Osciloscópio digital de 4 canais (único da unidade, compartilhado entre as bancadas).', maxTier: null, restrictions: 'Uso exclusivo por diária.' },
-  { code: 'MIC-01', type: 'microscopio', name: 'Microscópio 01', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
-  { code: 'MIC-02', type: 'microscopio', name: 'Microscópio 02', description: 'Microscópio estéreo para inspeção de solda.', maxTier: null, restrictions: '' },
 ] as const
-const TYPE_NAME: Record<string, string> = { estacao: 'Estação', osciloscopio: 'Osciloscópio', microscopio: 'Microscópio' }
+/** Instrumentos que eram compartilhados entre as bancadas; agora cada bancada tem os seus. Removidos do catálogo. */
+export const RETIRED_RESOURCES = ['OSC-01', 'MIC-01', 'MIC-02']
+const TYPE_NAME: Record<string, string> = { estacao: 'Estação' }
 
 export const PLANS = [
   {
@@ -27,29 +27,40 @@ export const PLANS = [
     requirements: [],
   },
   {
-    code: 'bancada', name: 'Bancada', tier: 2,
-    purpose: 'Montar, soldar e testar placas',
-    includes: ['Tudo do plano Projeto', 'Bancada antiestática com ferro de solda e suporte', 'Fonte de bancada, multímetro e ferramentas manuais'],
+    code: 'bancada', name: 'Execução e Testes', tier: 2,
+    purpose: 'Construir, executar, testar e reparar',
+    includes: [
+      'Tudo do plano Projeto, numa bancada só sua',
+      'Osciloscópio de 4 canais, gerador de funções, fonte e multímetro',
+      'Medidor LCR e analisador lógico de 16 canais',
+      'Estação de solda, estação de ar quente e microscópio estéreo',
+      'Transformador isolador e extrator de fumaça',
+      'Ferramentas, ponteiras, protoboards e gravador ST-Link',
+      'Insumos inclusos: solda, fluxo, malha, fios e componentes comuns',
+    ],
     requirements: [],
   },
-  {
-    code: 'instrumentacao', name: 'Instrumentação', tier: 3,
-    purpose: 'Medir sinais e inspecionar soldas',
-    includes: ['Tudo do plano Bancada', 'Osciloscópio de 4 canais reservado para você', 'Microscópio estéreo reservado para você'],
-    requirements: [{ type: 'osciloscopio', quantity: 1 }, { type: 'microscopio', quantity: 1 }],
-  },
 ]
+/** Plano encerrado na tabela v4: a bancada completa já tem osciloscópio e microscópio. */
+export const RETIRED_PLANS = ['instrumentacao']
 
 /** Tabela anterior (hipóteses da proposta), mantida para o histórico das reservas feitas com ela. */
 export const PRICE_VERSION_V1 = 'v1-2026-12'
 /** Tabela v2: custos reais pesquisados em dez/2026, mantida para o histórico. */
 export const PRICE_VERSION_V2 = 'v2-2026-12'
 export const PRICES_V2 = { projeto: 36900, bancada: 38900, instrumentacao: 40900 }
-/** Tabela vigente: degraus que acompanham o custo e a escassez de cada plano, e assinatura VIP (docs/CUSTOS.md). */
-export const PRICE_VERSION_ID = 'v3-2026-12'
+/** Tabela v3: três planos e VIP, mantida para o histórico. */
+export const PRICE_VERSION_V3 = 'v3-2026-12'
 export const PRICES_V3 = { projeto: 36900, bancada: 39900, instrumentacao: 45900 }
-/** Assinaturas VIP: 6 diárias inclusas por ciclo mensal, até o plano Bancada. */
-export const VIP_V3 = {
+/** Tabela vigente: Projeto e Execução e Testes, com a bancada completa (docs/CUSTOS.md). */
+export const PRICE_VERSION_ID = 'v4-2026-12'
+export const PRICES_V4 = { projeto: 36900, bancada: 43900 }
+/** Assinaturas VIP: 6 diárias inclusas por ciclo mensal, em qualquer plano. */
+export const VIP_V4 = {
+  'vip-mensal': { name: 'VIP Mensal', price: 219000, months: 1, creditsPerCycle: 6, creditPlan: 'bancada', discount: 0.15, horizonDays: 90 },
+  'vip-anual': { name: 'VIP Anual', price: 2190000, months: 12, creditsPerCycle: 6, creditPlan: 'bancada', discount: 0.2, horizonDays: 90 },
+} as const
+const VIP_V3 = {
   'vip-mensal': { name: 'VIP Mensal', price: 199000, months: 1, creditsPerCycle: 6, creditPlan: 'bancada', discount: 0.15, horizonDays: 90 },
   'vip-anual': { name: 'VIP Anual', price: 1990000, months: 12, creditsPerCycle: 6, creditPlan: 'bancada', discount: 0.2, horizonDays: 90 },
 } as const
@@ -62,9 +73,11 @@ export const POLICY = {
 }
 
 /** Grava o catálogo no lote. Datas de vigência só valem na primeira gravação (validFrom fixo). */
-export function writeCatalog(db: Firestore, batch: WriteBatch, validFrom: number, v2From = validFrom + 1000, v3From = v2From + 1000) {
+export function writeCatalog(db: Firestore, batch: WriteBatch, validFrom: number, v2From = validFrom + 1000, v3From = v2From + 1000, v4From = v3From + 1000) {
   batch.set(db.doc('settings/business'), { timezone: 'America/Sao_Paulo', opensAt: '09:00', closesAt: '18:00', openWeekdays: [1, 2, 3, 4, 5], horizonDays: 60, holdMinutes: Number(process.env.HOLD_MINUTES ?? 10), vipMaxMembers: 8 })
   for (const p of PLANS) batch.set(db.doc(`plans/${p.code}`), p)
+  for (const code of RETIRED_PLANS) batch.delete(db.doc(`plans/${code}`))
+  for (const code of RETIRED_RESOURCES) batch.delete(db.doc(`resources/${code}`))
   for (const r of RESOURCES) {
     batch.set(db.doc(`resources/${r.code}`), { ...r, typeName: TYPE_NAME[r.type], isStation: r.type === 'estacao', software: r.type === 'estacao' ? SOFTWARE : [], active: true })
   }
@@ -76,13 +89,21 @@ export function writeCatalog(db: Firestore, batch: WriteBatch, validFrom: number
     prices: PRICES_V2,
     impressao3d: IMPRESSAO_3D,
   })
-  batch.set(db.doc(`priceVersions/${PRICE_VERSION_ID}`), {
+  batch.set(db.doc(`priceVersions/${PRICE_VERSION_V3}`), {
     label: 'planos e VIP · dez/2026',
     validFrom: v3From,
-    note: 'Degraus de R$ 30 e R$ 60 entre os planos (o osciloscópio é único e limita Instrumentação a uma diária por dia) e assinatura VIP mensal e anual (docs/CUSTOS.md).',
+    note: 'Três planos (Projeto, Bancada e Instrumentação) e assinatura VIP. Substituídos pela v4.',
     prices: PRICES_V3,
     impressao3d: IMPRESSAO_3D,
     vip: VIP_V3,
+  })
+  batch.set(db.doc(`priceVersions/${PRICE_VERSION_ID}`), {
+    label: 'execução e testes · dez/2026',
+    validFrom: v4From,
+    note: 'Dois planos: Projeto e Execução e Testes, com bancada completa (osciloscópio, gerador, LCR, ar quente, microscópio e insumos em cada bancada). VIP recalculado (docs/CUSTOS.md).',
+    prices: PRICES_V4,
+    impressao3d: IMPRESSAO_3D,
+    vip: VIP_V4,
   })
   batch.set(db.doc('policies/v1-demo'), { ...POLICY, validFrom })
 }

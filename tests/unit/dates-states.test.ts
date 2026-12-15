@@ -51,7 +51,7 @@ describe('máquinas de estado', () => {
 
 describe('filtro por equipamento', () => {
   it('osciloscópio exige Instrumentação; multímetro exige Bancada', () => {
-    expect(minimumPlanFor('osciloscopio')).toBe('instrumentacao')
+    expect(minimumPlanFor('osciloscopio')).toBe('bancada')
     expect(minimumPlanFor('multimetro')).toBe('bancada')
     expect(minimumPlanFor('workstation')).toBe('projeto')
   })

@@ -7,7 +7,7 @@ import { initializeApp, getApps, deleteApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
 import { businessToday, upcomingBookableDates, addDays } from '../src/domain/dates'
-import { RESOURCES, writeCatalog, SIMULATED_DEVICES, simulatedDeviceDoc, PRICE_VERSION_ID as pvId, PRICES_V3, POLICY as policyBase } from './catalog-data'
+import { RESOURCES, writeCatalog, SIMULATED_DEVICES, simulatedDeviceDoc, PRICE_VERSION_ID as pvId, PRICES_V4, POLICY as policyBase } from './catalog-data'
 
 const root = path.resolve(import.meta.dirname, '..')
 if (existsSync(path.join(root, '.env.local'))) process.loadEnvFile(path.join(root, '.env.local'))
@@ -58,7 +58,7 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
   const open = upcomingBookableDates(now, 10)
   const nextDay = open.find((d) => d > today) ?? addDays(today, 1)
   // Recurso em manutenção (requisito da demonstração).
-  batch.set(db.collection('maintenance').doc(), { resourceCode: 'MIC-02', startsOn: today, endsOn: addDays(today, 30), reason: 'Troca da lâmpada de anel e recalibração', closedAt: null, createdBy: 'seed', createdAt: t })
+  batch.set(db.collection('maintenance').doc(), { resourceCode: 'BC-03', startsOn: today, endsOn: today, reason: 'Calibração do osciloscópio e troca da ponta do ferro de solda', closedAt: null, createdBy: 'seed', createdAt: t })
 
   const users: Record<string, string> = {}
   for (const u of DEMO_USERS) {
@@ -116,8 +116,8 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
     })
     return code
   }
-  const c1 = confirmed(RESOURCES[0], today, 'bancada', PRICES_V3.bancada)
-  const c2 = confirmed(RESOURCES[3], nextDay, 'projeto', PRICES_V3.projeto)
+  const c1 = confirmed(RESOURCES[0], today, 'bancada', PRICES_V4.bancada)
+  const c2 = confirmed(RESOURCES[3], nextDay, 'projeto', PRICES_V4.projeto)
   batch.set(db.doc('counters/bookings'), { next: seq })
   await batch.commit()
 

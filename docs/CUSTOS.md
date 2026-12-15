@@ -1,8 +1,58 @@
 # Custos e preços da Laplace (dez/2026)
 
-Estudo que define a tabela de preços **v2 · custos reais · dez/2026**. Os preços pesquisados foram coletados em 14/12/2026. Quando não houve fonte direta, o valor aparece como **estimativa** e deve ser confirmado com cotação antes da compra. O espaço ainda não está em operação. Local, área e ocupação são hipóteses de planejamento.
+Estudo que define a tabela de preços. A tabela vigente é a **v4 · execução e testes · dez/2026** (seção abaixo); as seções seguintes registram a v2 e a v3, de onde vêm os custos de base. Os preços pesquisados foram coletados em 14/12/2026. Quando não houve fonte direta, o valor aparece como **estimativa** e deve ser confirmado com cotação antes da compra. O espaço ainda não está em operação. Local, área e ocupação são hipóteses de planejamento.
 
-## Resultado
+## Tabela v4 · execução e testes (15/12/2026)
+
+O plano Instrumentação deixou de existir. As três bancadas passam a ser **completas**: cada uma tem os próprios instrumentos, ferramentas, acessórios e insumos para construir, executar, testar e reparar um projeto eletrônico, sem dividir nada com a bancada ao lado. Bancada e Instrumentação viraram um plano só, **Execução e Testes**.
+
+| Diária | v3 | v4 | Upgrade a partir de Projeto |
+|---|---|---|---|
+| Projeto | R$ 369 | **R$ 369** | — |
+| Bancada | R$ 399 | — | — |
+| Instrumentação | R$ 459 | — | — |
+| **Execução e Testes** | — | **R$ 439** | + R$ 70 |
+
+| Assinatura | v3 | v4 | Custo de cada diária inclusa |
+|---|---|---|---|
+| VIP Mensal (6 diárias/mês) | R$ 1.990 | **R$ 2.190** | R$ 365,00, 17% abaixo da avulsa |
+| VIP Anual (6 diárias/mês) | R$ 19.900 | **R$ 21.900** | R$ 304,17, 31% abaixo da avulsa |
+
+O crédito VIP agora cobre qualquer diária, sem diferença a pagar.
+
+### O que entrou em cada bancada
+
+Já existiam: estação de solda Hakko FX-888D, fonte Minipa MPL-3305M, multímetro Fluke 117, bancada antiestática e ferramentas manuais.
+
+| Item | Qtd. | Unitário | Total | Fonte |
+|---|---|---|---|---|
+| Osciloscópio Rigol DHO1104 (2 a mais, um por bancada) | 2 | R$ 7.104,00 | R$ 14.208,00 | Distribuidor Rigol (v2) |
+| Microscópio estéreo Kaisi TX-350E (1 a mais) | 1 | R$ 2.579,43 | R$ 2.579,43 | Magazine Luiza (v2) |
+| Gerador de funções Rigol DG1022Z (25 MHz, 2 canais) | 3 | R$ 3.500,00 | R$ 10.500,00 | **Estimativa:** US$ 359 a US$ 389 no exterior (Digikey, Transcat) mais importação |
+| Estação de retrabalho por ar quente (Yihua 968DA++ ou similar) | 3 | R$ 886,80 | R$ 2.660,40 | Casas Bahia |
+| Medidor LCR Minipa MC-155 | 3 | R$ 434,90 | R$ 1.304,70 | Loja do Mecânico |
+| Analisador lógico USB de 16 canais (DSLogic Plus) | 3 | R$ 900,00 | R$ 2.700,00 | **Estimativa:** US$ 110 a US$ 160 no exterior mais importação |
+| Transformador isolador 1000 VA | 3 | R$ 900,00 | R$ 2.700,00 | **Estimativa:** precisa de dois enrolamentos separados (autotransformador não serve) |
+| Extrator de fumaça Hikari HK-707 com filtro de carvão | 3 | R$ 600,00 | R$ 1.800,00 | **Estimativa:** preço não exibido na Loja do Mecânico |
+| Acessórios: ponteiras, garras, cabos, protoboards, jumpers, suporte de placa, lupa, sugador, terceira mão, ST-Link e USB-serial | 3 | R$ 1.200,00 | R$ 3.600,00 | Estimativa |
+| **Total** | | | **R$ 42.052,53** | |
+
+Com o extrator de fumaça, a BC-03 deixa de ter a restrição de solda só com fluxo sem chumbo.
+
+### Efeito nos custos
+
+- **Fixos:** depreciação em 10 anos (R$ 350,44/mês) e seguro de 1,5% ao ano (R$ 52,57/mês). O custo fixo vai de R$ 18.073,59 para **R$ 18.476,60** por mês. Esse acréscimo só serve às bancadas e é rateado só pelas diárias de bancada (39,6 por mês com 60% de ocupação): R$ 10,18 por diária.
+- **Variáveis da bancada:** R$ 15,55 (energia, pontas e desgaste) + R$ 25,00 de insumos inclusos (solda, fluxo, malha, álcool, fios, termorretrátil e componentes comuns, estimativa) + R$ 4,00 de filtro do extrator e energia dos instrumentos = **R$ 44,55**.
+
+### Preço
+
+Piso = (R$ 273,84 de fixo comum + R$ 10,18 de fixo da bancada + R$ 44,55 de variável) ÷ 0,76 = **R$ 432,33**. A tabela usa **R$ 439**: fica entre a antiga Bancada (R$ 399) e a antiga Instrumentação (R$ 459) e entrega mais do que as duas. Projeto continua no piso de R$ 367,29, com preço de R$ 369.
+
+Com 60% de ocupação (26,4 diárias de Projeto e 39,6 de Execução e Testes por mês), a receita é de R$ 27.126,00 e o resultado de cerca de **R$ 4.304 (15,9%)**. O equilíbrio continua em 54 diárias por mês (49% de ocupação).
+
+O VIP subiu na mesma proporção da diária, mantendo os descontos de 17% e 31%. A margem de contribuição por diária inclusa é de R$ 287,60 no Mensal e R$ 232,24 no Anual. O Mensal paga a sua parte do custo fixo a partir de 59% de ocupação; o Anual, a partir de 73%. Por isso as 8 vagas continuam.
+
+## Resultado da v2
 
 | Diária | Antes (v1, hipótese) | Agora (v2) | Upgrade a partir da anterior |
 |---|---|---|---|
@@ -137,6 +187,11 @@ O cálculo dá o piso por diária: R$ 367,29 em Projeto, R$ 380,77 em Bancada e 
 - [Minipa MPL-3305M, Loja do Mecânico](https://www.lojadomecanico.com.br/produto/346227/21/367/fonte-digital-dupla-5v-minipa-mpl-3305m)
 - [Fluke 117, Lar Pontual](https://larpontual.com.br/portal/produtos/medicao-e-precisao/multimetro-true-rms-fluke-117-B077BQ3VVK)
 - [Microscópios estéreo, Magazine Luiza](https://www.magazineluiza.com.br/busca/microscopio+solda)
+- [Rigol DG1022Z, Digikey](https://www.digikey.com/en/products/detail/rigol-technologies/DG1022Z/10468126) e [Transcat](https://www.transcat.com/products/electronic-test-instruments/rigol-dg1022z-function-arbitrary-waveform-generator-dual-channel)
+- [Estação de retrabalho Yihua 968DA++, Casas Bahia](https://www.casasbahia.com.br/estacao-de-retrabalho-3-em1-yihua-968da/p/13699570)
+- [Medidor LCR Minipa MC-155, Loja do Mecânico](https://www.lojadomecanico.com.br/produto/550329/3/47/medidor-lcr-capacimetro-digital-200-nf-a-100-mh-minipa-mc-155)
+- [Extrator de fumaça Hikari HK-707, Loja do Mecânico](https://www.lojadomecanico.com.br/produto/116926/49/554/exaustor-de-fumaca-para-bancada-hk-707-110v-hikari-21j604)
+- [Analisador lógico DSLogic Plus, eBay](https://www.ebay.com/itm/256579661470)
 - [Aluguel comercial em São Paulo, FipeZAP via Portas](https://portas.com.br/noticias/aluguel-comercial-acelera-alta-para-132-em-outubro-e-valorizacao-em-2026-passa-de-10-diz-fipezap/)
 - [Tarifa Enel SP 2026](https://calculadoraenergia.com.br/tarifa/enel-sp)
 - [Salário de técnico eletrônico em SP (CAGED)](https://www.salario.com.br/profissao/tecnico-eletronico-cbo-313215/sp/)

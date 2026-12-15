@@ -154,12 +154,10 @@ export default function DesignSystemPage() {
             <Tabs defaultValue="bancada">
               <TabsList aria-label="Diárias">
                 <TabsTrigger value="projeto">Projeto</TabsTrigger>
-                <TabsTrigger value="bancada">Bancada</TabsTrigger>
-                <TabsTrigger value="instrumentacao">Instrumentação</TabsTrigger>
+                <TabsTrigger value="bancada">Execução e Testes</TabsTrigger>
               </TabsList>
               <TabsContent value="projeto">Workstation, monitor e softwares autorizados. R$ 369.</TabsContent>
-              <TabsContent value="bancada">Tudo do Projeto, mais ferro de solda, fonte e multímetro. R$ 389.</TabsContent>
-              <TabsContent value="instrumentacao">Tudo da Bancada, mais osciloscópio e microscópio. R$ 409.</TabsContent>
+              <TabsContent value="bancada">Tudo do Projeto, numa bancada completa: osciloscópio, gerador, fonte, solda, ar quente, microscópio e insumos. R$ 439.</TabsContent>
             </Tabs>
           </Card>
         </Section>

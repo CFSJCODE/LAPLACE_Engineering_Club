@@ -46,7 +46,7 @@ describe('painel de administração', () => {
 
   it('nova tabela de preços: não começa no passado, mantém a ordem dos planos e vale na data', async () => {
     const today = businessToday(new Date())
-    const base = { label: 'Teste', note: '', projeto: '380,00', bancada: '400,00', instrumentacao: '420,00' }
+    const base = { label: 'Teste', note: '', projeto: '380,00', bancada: '450,00' }
     await expect(createPriceVersion(admin, { ...base, validFrom: addDays(today, -1) })).rejects.toMatchObject({ code: 'DATA_INVALIDA' })
     await expect(createPriceVersion(admin, { ...base, validFrom: today, bancada: '300,00' })).rejects.toMatchObject({ code: 'ENTRADA_INVALIDA' })
     await expect(createPriceVersion(financeiro, { ...base, validFrom: today })).rejects.toMatchObject({ code: 'SEM_PERMISSAO' })
@@ -57,7 +57,7 @@ describe('painel de administração', () => {
     const id = await createPriceVersion(admin, { ...base, validFrom: today })
     const now = await currentPriceVersion()
     expect(now.id).toBe(id)
-    expect(now.prices).toEqual({ projeto: 38000, bancada: 40000, instrumentacao: 42000 })
+    expect(now.prices).toEqual({ projeto: 38000, bancada: 45000 })
   })
 
   it('lista reservas com busca e faturamento usa os parâmetros de custo salvos', async () => {
@@ -69,14 +69,14 @@ describe('painel de administração', () => {
     const found = await listBookings(admin, { from: date, to: date, q: 'ana@demo' })
     expect(found.map((b) => b.id)).toContain(bookingId)
 
-    await saveFinanceParams(admin, { taxRate: '10', feePix: '0', feeCartao: '5', fixedMonthly: '0,01', var_projeto: '10,00', var_bancada: '20,00', var_instrumentacao: '30,00' })
+    await saveFinanceParams(admin, { taxRate: '10', feePix: '0', feeCartao: '5', fixedMonthly: '0,01', var_projeto: '10,00', var_bancada: '20,00' })
     expect((await loadFinanceParams()).taxRate).toBeCloseTo(0.1)
     const { report } = await financeReport(financeiro, date, date)
     const amount = report.porPlano.find((p) => p.plan === 'projeto')!.receita
     expect(amount).toBeGreaterThan(0)
     expect(report.impostos).toBe(Math.round(report.receitaBruta * 0.1))
     expect(report.taxas).toBe(0)
-    expect(report.custoVariavel).toBe(report.porPlano.reduce((s, p) => s + p.diarias * ({ projeto: 1000, bancada: 2000, instrumentacao: 3000 } as const)[p.plan], 0))
+    expect(report.custoVariavel).toBe(report.porPlano.reduce((s, p) => s + p.diarias * ({ projeto: 1000, bancada: 2000 } as const)[p.plan], 0))
     await expect(financeReport(recepcao, date, date)).rejects.toMatchObject({ code: 'SEM_PERMISSAO' })
   })
 })

@@ -80,21 +80,20 @@ A plataforma tem uma área pública e um painel interno. O painel mostra a cada 
 
 ## Tabela de preços
 
-Tabela vigente **v3 · planos e VIP · dez/2026**, calculada em [`docs/CUSTOS.md`](docs/CUSTOS.md) com custos pesquisados, 60% de ocupação e 15% de margem. Os degraus entre os planos acompanham o custo e a escassez de cada um (o osciloscópio é único).
+Tabela vigente **v4 · execução e testes · dez/2026**, calculada em [`docs/CUSTOS.md`](docs/CUSTOS.md) com custos pesquisados, 60% de ocupação e 15% de margem.
 
 | Diária | Inclui | Preço |
 |---|---|---|
-| **Projeto** | Workstation Dell Pro Max Tower T2 e monitor Dell UltraSharp 52 | R$ 369 |
-| **Bancada** | Tudo de Projeto, mais estação de solda, fonte de bancada e multímetro | R$ 399 |
-| **Instrumentação** | Tudo de Bancada, mais osciloscópio e microscópio reservados | R$ 459 |
+| **Projeto** | Workstation Dell Pro Max Tower T2 e monitor Dell UltraSharp 52, com KiCad, FreeCAD, LTspice, Python e Arduino IDE | R$ 369 |
+| **Execução e Testes** | Tudo de Projeto numa bancada completa: osciloscópio de 4 canais, gerador de funções, fonte, multímetro, medidor LCR, analisador lógico, estação de solda e de ar quente, microscópio, transformador isolador, extrator de fumaça, ferramentas, acessórios e insumos | R$ 439 |
 | **Impressão 3D** | Preparo R$ 12, material R$ 0,20/g e máquina R$ 3,50/h | sob orçamento |
 
 | Assinatura VIP | Inclui | Preço |
 |---|---|---|
-| **VIP Mensal** | 6 diárias por mês em Projeto ou Bancada, 15% de desconto além delas, agenda de 90 dias | R$ 1.990/mês |
-| **VIP Anual** | O mesmo, com 20% de desconto além das inclusas; 12 meses pelo preço de 10 | R$ 19.900/ano |
+| **VIP Mensal** | 6 diárias por mês em qualquer plano, 15% de desconto além delas, agenda de 90 dias | R$ 2.190/mês |
+| **VIP Anual** | O mesmo, com 20% de desconto além das inclusas; 12 meses pelo preço de 10 | R$ 21.900/ano |
 
-Instrumentação com crédito VIP paga só a diferença, com desconto. Créditos não acumulam entre ciclos e voltam se a diária for cancelada até 24 horas antes. São 8 vagas VIP.
+Créditos não acumulam entre ciclos e voltam se a diária for cancelada até 24 horas antes. São 8 vagas VIP.
 
 ## Tecnologias
 
@@ -200,16 +199,16 @@ Os testes de integração cobrem concorrência na reserva, ciclo de vida do paga
 
 ## Roteiro de demonstração
 
-1. **Início** (`/`): compare as três diárias (R$ 369, R$ 399, R$ 459, tabela v3 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +30 → +60 = 459, o VIP e os preços de impressão 3D.
+1. **Início** (`/`): compare as duas diárias (R$ 369 e R$ 439, tabela v4 calculada em `docs/CUSTOS.md`), veja o upgrade 369 → +70 = 439, o que tem em cada bancada, o VIP e os preços de impressão 3D.
 1. **Entrada por QR** (`/operacao/entrada`, recepção): leia o passe que aparece na página da reserva confirmada; a entrada é registrada e a estação liberada.
-1. **VIP** (`/vip`): assine o VIP Mensal ou Anual, aprove o pagamento no simulador e reserve uma Bancada com crédito: a reserva já nasce confirmada, sem cobrança.
-2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
+1. **VIP** (`/vip`): assine o VIP Mensal ou Anual, aprove o pagamento no simulador e reserve uma diária de Execução e Testes com crédito: a reserva já nasce confirmada, sem cobrança.
+2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem as bancadas, que têm instrumentos próprios; a BC-03 está em manutenção hoje.
 3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.
 4. Na revisão, tente bloquear sem aceitar a política (o erro aparece no campo). Aceite e bloqueie: começa a contagem de 10 minutos.
 5. **Gere a cobrança Pix** e use o **simulador do provedor**: teste *Recusar*, gere outra, *Aprovar*. A reserva só confirma pelo evento assinado. *Reenviar último evento* mostra a idempotência.
 6. Em outra reserva, clique em **Antecipar fim do bloqueio** e depois em **Simular pagamento tardio**: a vaga não volta, e a cobrança vai para conciliação.
 7. Numa reserva confirmada, faça **upgrade**: paga-se só a diferença com o preço da tabela da reserva.
-8. Entre como **recepção**: na agenda de hoje, confira equipamentos, registre entrada e saída. Em *Equipamentos e manutenção*, abra uma manutenção no OSC-01 e veja o aviso chegar à reserva afetada.
+8. Entre como **recepção**: na agenda de hoje, confira equipamentos, registre entrada e saída. Em *Equipamentos e manutenção*, abra uma manutenção numa bancada e veja o aviso chegar à reserva afetada.
 9. Entre como **financeiro**: totais por situação, conciliação com *Solicitar estorno* e *Simular confirmação*, exportação CSV e o simulador de viabilidade (5 estações, 66 diárias a 60% de ocupação, custos de `docs/CUSTOS.md`).
 
 ## Publicação e segurança

@@ -227,7 +227,6 @@ export const priceVersionSchema = z.object({
   validFrom: z.string().refine(isIsoDate, 'Data inválida.'),
   projeto: reaisToCents,
   bancada: reaisToCents,
-  instrumentacao: reaisToCents,
 })
 
 /**
@@ -240,8 +239,8 @@ export async function createPriceVersion(user: SessionUser, raw: z.input<typeof 
   const settings = await loadSettings()
   const today = businessToday(new Date(nowMs()), settings)
   if (input.validFrom < today) throw new DomainError('DATA_INVALIDA', 'A tabela não pode começar no passado.')
-  if (!(input.projeto <= input.bancada && input.bancada <= input.instrumentacao)) {
-    throw new DomainError('ENTRADA_INVALIDA', 'Cada diária deve custar pelo menos o mesmo que a anterior, para o upgrade nunca ficar negativo.')
+  if (!(input.projeto <= input.bancada)) {
+    throw new DomainError('ENTRADA_INVALIDA', 'Execução e Testes deve custar pelo menos o mesmo que Projeto, para o upgrade nunca ficar negativo.')
   }
   const validFrom = input.validFrom === today ? nowMs() : zonedInstant(input.validFrom, '00:00', settings.timezone)
   const current = await db().collection(C.prices).where('validFrom', '<=', nowMs()).orderBy('validFrom', 'desc').limit(1).get()
@@ -250,7 +249,7 @@ export async function createPriceVersion(user: SessionUser, raw: z.input<typeof 
     label: input.label,
     note: input.note,
     validFrom,
-    prices: { projeto: input.projeto, bancada: input.bancada, instrumentacao: input.instrumentacao },
+    prices: { projeto: input.projeto, bancada: input.bancada },
     impressao3d: current.docs[0]?.get('impressao3d') ?? null,
     vip: current.docs[0]?.get('vip') ?? null,
     createdBy: user.id,
@@ -287,7 +286,6 @@ export const financeParamsSchema = z.object({
   fixedMonthly: reaisToCents,
   var_projeto: reaisToCents,
   var_bancada: reaisToCents,
-  var_instrumentacao: reaisToCents,
 })
 
 export async function saveFinanceParams(user: SessionUser, raw: Record<string, string>) {

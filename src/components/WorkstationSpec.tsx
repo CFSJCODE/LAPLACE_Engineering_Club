@@ -2,7 +2,7 @@ import { WORKSTATION_REFERENCIA as WS, MONITOR_REFERENCIA as MON } from '@/domai
 
 type Spec = { modelo: string; itens: readonly (readonly [string, string])[] }
 
-/** Ficha do computador e do monitor de referência, comuns às estações Projeto, Bancada e Instrumentação. */
+/** Ficha do computador e do monitor de referência, comuns às estações de Projeto e às bancadas. */
 export function WorkstationSpec({ headingLevel = 'h3', framed = true }: { headingLevel?: 'h2' | 'h3'; framed?: boolean }) {
   const H = headingLevel
   return (

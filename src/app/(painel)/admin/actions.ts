@@ -33,7 +33,6 @@ export async function priceVersionAction(_prev: ActionState, fd: FormData): Prom
       validFrom: field(fd, 'validFrom'),
       projeto: field(fd, 'projeto'),
       bancada: field(fd, 'bancada'),
-      instrumentacao: field(fd, 'instrumentacao'),
     })
   } catch (err) {
     return toActionError(err)
@@ -45,7 +44,7 @@ export async function priceVersionAction(_prev: ActionState, fd: FormData): Prom
 
 export async function financeParamsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const raw = Object.fromEntries(['taxRate', 'feePix', 'feeCartao', 'fixedMonthly', 'var_projeto', 'var_bancada', 'var_instrumentacao'].map((k) => [k, field(fd, k)]))
+    const raw = Object.fromEntries(['taxRate', 'feePix', 'feeCartao', 'fixedMonthly', 'var_projeto', 'var_bancada'].map((k) => [k, field(fd, k)]))
     await saveFinanceParams(await admin(), raw)
   } catch (err) {
     return toActionError(err)

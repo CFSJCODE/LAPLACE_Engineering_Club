@@ -36,7 +36,7 @@ function Field({ label, name, state, hint, ...props }: { label: string; name: st
   )
 }
 
-export function PriceVersionForm({ today, current }: { today: string; current: { projeto: string; bancada: string; instrumentacao: string } }) {
+export function PriceVersionForm({ today, current }: { today: string; current: { projeto: string; bancada: string } }) {
   const [state, action] = useActionState(priceVersionAction, initialState)
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -45,10 +45,9 @@ export function PriceVersionForm({ today, current }: { today: string; current: {
         <Field label="Nome da tabela" name="label" state={state} placeholder="Ex.: reajuste · mar/2027" required />
         <Field label="Começa a valer em" name="validFrom" type="date" min={today} defaultValue={today} state={state} required />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Projeto (R$)" name="projeto" inputMode="decimal" defaultValue={current.projeto} state={state} required />
-        <Field label="Bancada (R$)" name="bancada" inputMode="decimal" defaultValue={current.bancada} state={state} required />
-        <Field label="Instrumentação (R$)" name="instrumentacao" inputMode="decimal" defaultValue={current.instrumentacao} state={state} required />
+        <Field label="Execução e Testes (R$)" name="bancada" inputMode="decimal" defaultValue={current.bancada} state={state} required />
       </div>
       <Field label="Motivo (opcional)" name="note" state={state} placeholder="Ex.: reajuste do aluguel" />
       <SubmitButton pendingLabel="Criando…" className="w-fit">Criar tabela</SubmitButton>
@@ -66,11 +65,10 @@ export function FinanceParamsForm({ values }: { values: Record<string, string> }
         <Field label="Taxa do Pix (%)" name="feePix" inputMode="decimal" defaultValue={values.feePix} state={state} required />
         <Field label="Taxa do cartão (%)" name="feeCartao" inputMode="decimal" defaultValue={values.feeCartao} state={state} required />
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Custo fixo mensal (R$)" name="fixedMonthly" inputMode="decimal" defaultValue={values.fixedMonthly} state={state} required />
         <Field label="Variável · Projeto (R$)" name="var_projeto" inputMode="decimal" defaultValue={values.var_projeto} state={state} required />
-        <Field label="Variável · Bancada (R$)" name="var_bancada" inputMode="decimal" defaultValue={values.var_bancada} state={state} required />
-        <Field label="Variável · Instrumentação (R$)" name="var_instrumentacao" inputMode="decimal" defaultValue={values.var_instrumentacao} state={state} required />
+        <Field label="Variável · Execução e Testes (R$)" name="var_bancada" inputMode="decimal" defaultValue={values.var_bancada} state={state} required />
       </div>
       <SubmitButton pendingLabel="Salvando…" variant="secondary" className="w-fit">Salvar parâmetros</SubmitButton>
     </form>

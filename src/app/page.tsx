@@ -8,6 +8,7 @@ import { currentPrices } from '@/server/catalog'
 import { loadSettings } from '@/server/config'
 import { formatBRL } from '@/domain/money'
 import { formatHours } from '@/domain/dates'
+import { BENCH_KIT } from '@/domain/bench'
 import { upgradeAdditional } from '@/domain/pricing'
 
 export const dynamic = 'force-dynamic'
@@ -21,9 +22,8 @@ const STEPS = [
 
 export default async function HomePage() {
   const [prices, settings] = await Promise.all([currentPrices(), loadSettings()])
-  const p = Object.fromEntries(prices.plans.map((x) => [x.code, x.price])) as Record<'projeto' | 'bancada' | 'instrumentacao', number>
+  const p = Object.fromEntries(prices.plans.map((x) => [x.code, x.price])) as Record<'projeto' | 'bancada', number>
   const up1 = upgradeAdditional(p.bancada, p.projeto)
-  const up2 = upgradeAdditional(p.instrumentacao, p.projeto + up1)
 
   return (
     <>
@@ -61,10 +61,10 @@ export default async function HomePage() {
 
       <section id="diarias" className="mx-auto max-w-[1320px] scroll-mt-20 px-4 py-16 sm:px-6">
         <div className="mb-8 flex max-w-[68ch] flex-col gap-2">
-          <h2 className="text-3xl sm:text-4xl">Três diárias, uma escada</h2>
-          <p className="text-ink-muted">Cada diária inclui tudo da anterior. Preços da tabela {prices.label}.</p>
+          <h2 className="text-3xl sm:text-4xl">Duas diárias: projetar ou executar</h2>
+          <p className="text-ink-muted">Projeto para modelar e simular. Execução e Testes para construir, medir e consertar, numa bancada que já tem tudo. Preços da tabela {prices.label}.</p>
         </div>
-        <ol className="grid gap-4 md:grid-cols-3">
+        <ol className="grid gap-4 md:grid-cols-2">
           {prices.plans.map((plan, i) => (
             <li key={plan.code} className={`flex flex-col gap-4 rounded-2xl border p-6 ${i === 1 ? 'border-cobre bg-ink-raised' : 'border-ink-line'}`}>
               <div className="flex items-baseline justify-between gap-3">
@@ -86,9 +86,24 @@ export default async function HomePage() {
         <div className="mt-8 rounded-2xl border border-ink-line p-6">
           <h3 className="text-xl">Subiu a exigência no meio do dia? Pague só a diferença.</h3>
           <p className="mt-2 text-ink-muted">
-            Começou em Projeto por {formatBRL(p.projeto, { whole: true })}, precisou soldar: Bancada por mais {formatBRL(up1, { whole: true })}.
-            Precisou medir: Instrumentação por mais {formatBRL(up2, { whole: true })}. No fim do dia, {formatBRL(p.projeto + up1 + up2, { whole: true })}, o mesmo preço de quem reservou Instrumentação desde cedo.
+            Começou em Projeto por {formatBRL(p.projeto, { whole: true })} e o projeto ficou pronto para ir à bancada? Passe para Execução e Testes por mais {formatBRL(up1, { whole: true })}.
+            No fim do dia, {formatBRL(p.projeto + up1, { whole: true })}, o mesmo preço de quem reservou a bancada desde cedo.
           </p>
+        </div>
+        <div className="mt-4 rounded-2xl border border-ink-line p-6">
+          <h3 className="text-xl">O que tem em cada bancada</h3>
+          <p className="mt-2 max-w-[68ch] text-ink-muted">Cada uma das três bancadas tem o próprio conjunto completo. Nada é dividido com a bancada ao lado, e os insumos de uso comum já estão no preço.</p>
+          <div className="mt-5 grid gap-6 md:grid-cols-3">
+            {([['Equipamentos', BENCH_KIT.equipamentos], ['Ferramentas e acessórios', BENCH_KIT.acessorios], ['Insumos inclusos', BENCH_KIT.insumos]] as const).map(([title, items]) => (
+              <div key={title}>
+                <h4 className="font-semibold">{title}</h4>
+                <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-muted">
+                  {items.map((it) => <li key={it} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-turquesa" aria-hidden />{it}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-ink-muted">Componentes específicos do seu projeto, como microcontroladores, sensores e módulos, você traz.</p>
         </div>
         {prices.vip && (
           <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-cobre/60 bg-ink-raised p-6 md:flex-row md:items-center md:justify-between">

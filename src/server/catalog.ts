@@ -103,7 +103,7 @@ export async function currentPrices() {
   }
 }
 
-/** Instrumentos exigidos por plano (ex.: instrumentação = 1 osciloscópio + 1 microscópio). */
+/** Instrumentos exigidos por plano (hoje nenhum: cada bancada tem os próprios instrumentos). */
 export async function planRequirements(): Promise<Map<PlanCode, { type: string; quantity: number }[]>> {
   const plans = await loadPlans()
   return new Map(plans.map((p) => [p.code, p.requirements]))

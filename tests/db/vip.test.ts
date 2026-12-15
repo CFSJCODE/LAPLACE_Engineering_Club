@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { resetTestDb, userByEmail, futureDates } from './helpers'
 import { subscribeVip, vipStatus, activeMembership } from '@/server/memberships'
-import { simulateProviderEvent, startBookingCharge } from '@/server/payments/service'
+import { simulateProviderEvent } from '@/server/payments/service'
 import { createHold } from '@/server/bookings'
 import { financeReport } from '@/server/finance'
 import { db } from '@/server/firebase'
@@ -22,7 +22,7 @@ beforeAll(async () => {
 describe('assinatura VIP', () => {
   it('só ativa com o pagamento confirmado pelo provedor', async () => {
     const co = await subscribeVip(bruno, 'vip-mensal', 'pix')
-    expect(co.amount).toBe(199000)
+    expect(co.amount).toBe(219000)
     expect(await activeMembership(bruno.id)).toBeNull()
     await simulateProviderEvent(bruno, co.chargeId, 'aprovar')
     const st = await vipStatus(bruno)
@@ -31,20 +31,17 @@ describe('assinatura VIP', () => {
     await expect(subscribeVip(bruno, 'vip-anual', 'pix')).rejects.toMatchObject({ code: 'ESTADO_INVALIDO' })
   })
 
-  it('crédito confirma a diária sem cobrança; Instrumentação paga só a diferença com desconto', async () => {
+  it('crédito confirma a diária sem cobrança, em qualquer plano', async () => {
     const { bookingId } = await createHold(bruno, { stationId: 'BC-02', date: dates[4]!, plan: 'bancada', policyAccepted: true })
     const b = (await db().collection('bookings').doc(bookingId).get()).data()!
     expect(b.status).toBe('confirmada')
     expect(b.baseAmount).toBe(0)
-    expect(b.vipCreditValue).toBe(39900)
+    expect(b.vipCreditValue).toBe(43900)
 
-    const { bookingId: inst } = await createHold(bruno, { stationId: 'BC-02', date: dates[5]!, plan: 'instrumentacao', policyAccepted: true })
-    const i = (await db().collection('bookings').doc(inst).get()).data()!
-    expect(i.status).toBe('aguardando_pagamento')
-    expect(i.baseAmount).toBe(5100)
-    const ch = await startBookingCharge(bruno, inst, 'pix')
-    expect(ch.amount).toBe(5100)
-    await simulateProviderEvent(bruno, ch.chargeId, 'aprovar')
+    const { bookingId: proj } = await createHold(bruno, { stationId: 'PC-01', date: dates[5]!, plan: 'projeto', policyAccepted: true })
+    const p = (await db().collection('bookings').doc(proj).get()).data()!
+    expect(p.status).toBe('confirmada')
+    expect(p.vipCreditValue).toBe(36900)
   })
 
   it('depois dos créditos do ciclo, desconto; e quem escolhe pagar guarda o crédito', async () => {
@@ -59,7 +56,7 @@ describe('assinatura VIP', () => {
   it('faturamento reconhece a parcela da assinatura e o custo das diárias por crédito', async () => {
     const today = businessToday(new Date())
     const { report } = await financeReport(financeiro, today, dates[8]!)
-    expect(report.assinaturas).toBe(199000)
+    expect(report.assinaturas).toBe(219000)
     expect(report.diarias).toBeGreaterThanOrEqual(2)
   })
 })

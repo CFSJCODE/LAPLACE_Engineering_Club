@@ -36,7 +36,7 @@ export default async function PrecosPage() {
           </CardHeader>
           <PriceVersionForm
             today={today}
-            current={{ projeto: field(current?.prices.projeto ?? 0), bancada: field(current?.prices.bancada ?? 0), instrumentacao: field(current?.prices.instrumentacao ?? 0) }}
+            current={{ projeto: field(current?.prices.projeto ?? 0), bancada: field(current?.prices.bancada ?? 0) }}
           />
         </Card>
 
@@ -83,7 +83,6 @@ export default async function PrecosPage() {
               fixedMonthly: field(params.fixedMonthly),
               var_projeto: field(params.variableCost.projeto),
               var_bancada: field(params.variableCost.bancada),
-              var_instrumentacao: field(params.variableCost.instrumentacao),
             }}
           />
         </Card>

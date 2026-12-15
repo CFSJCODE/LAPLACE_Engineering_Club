@@ -17,7 +17,7 @@ describe('relatório financeiro', () => {
       { ...base, amount: 2000, purpose: 'upgrade', method: 'cartao', bookingId: 'a', plan: 'bancada', businessDate: '2026-12-14' },
       { ...base, amount: 36900, bookingId: 'b', plan: 'projeto', businessDate: '2026-12-15' },
       // não entra: pendente, reserva não vendida
-      { ...base, amount: 40900, paid: false, bookingId: 'c', plan: 'instrumentacao', businessDate: '2026-12-15' },
+      { ...base, amount: 40900, paid: false, bookingId: 'c', plan: 'bancada', businessDate: '2026-12-15' },
       { ...base, amount: 36900, sold: false, bookingId: 'd', plan: 'projeto', businessDate: '2026-12-15' },
       // estornada: só aparece no total estornado
       { ...base, amount: 38900, paid: false, refunded: true, sold: false, bookingId: 'e', plan: 'bancada', businessDate: '2026-12-15' },
@@ -31,7 +31,7 @@ describe('relatório financeiro', () => {
     expect(r.ticketMedio).toBe(37900)
     expect(r.upgrades).toBe(2000)
     expect(r.estornado).toBe(38900)
-    expect(r.custoFixo).toBe(Math.round((1_807_359 * 2) / 30.4375))
+    expect(r.custoFixo).toBe(Math.round((DEFAULT_FINANCE_PARAMS.fixedMonthly * 2) / 30.4375))
     expect(r.resultado).toBe(r.receitaBruta - r.impostos - r.taxas - r.custoVariavel - r.custoFixo)
     expect(r.serie).toEqual([
       { date: '2026-12-14', receita: 38900, diarias: 1 },

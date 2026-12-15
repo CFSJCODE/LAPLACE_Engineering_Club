@@ -21,8 +21,8 @@ export type FinanceParams = {
 export const DEFAULT_FINANCE_PARAMS: FinanceParams = {
   taxRate: 0.06,
   feeRate: { pix: 0.0099, cartao: 0.0498 },
-  variableCost: { projeto: 530, bancada: 1555, instrumentacao: 2166 },
-  fixedMonthly: 1_807_359,
+  variableCost: { projeto: 530, bancada: 4455 },
+  fixedMonthly: 1_847_660,
 }
 
 /** Dias usados para ratear o custo fixo mensal (média do calendário). */
