@@ -29,6 +29,7 @@ export async function holdAction(_prev: ActionState, fd: FormData): Promise<Acti
       plan,
       policyAccepted: fd.get('politica') === 'on',
       requestKey: str(fd, 'chave') || undefined,
+      useCredit: str(fd, 'credito') !== 'nao',
     })
     bookingId = r.bookingId
   } catch (err) {

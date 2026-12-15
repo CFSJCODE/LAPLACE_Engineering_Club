@@ -7,7 +7,7 @@ import { initializeApp, getApps, deleteApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getAuth } from 'firebase-admin/auth'
 import { businessToday, upcomingBookableDates, addDays } from '../src/domain/dates'
-import { RESOURCES, writeCatalog, SIMULATED_DEVICES, simulatedDeviceDoc, PRICE_VERSION_ID as pvId, PRICES_V2, POLICY as policyBase } from './catalog-data'
+import { RESOURCES, writeCatalog, SIMULATED_DEVICES, simulatedDeviceDoc, PRICE_VERSION_ID as pvId, PRICES_V3, POLICY as policyBase } from './catalog-data'
 
 const root = path.resolve(import.meta.dirname, '..')
 if (existsSync(path.join(root, '.env.local'))) process.loadEnvFile(path.join(root, '.env.local'))
@@ -116,8 +116,8 @@ export async function seed(opts: { quiet?: boolean; now?: Date } = {}) {
     })
     return code
   }
-  const c1 = confirmed(RESOURCES[0], today, 'bancada', PRICES_V2.bancada)
-  const c2 = confirmed(RESOURCES[3], nextDay, 'projeto', PRICES_V2.projeto)
+  const c1 = confirmed(RESOURCES[0], today, 'bancada', PRICES_V3.bancada)
+  const c2 = confirmed(RESOURCES[3], nextDay, 'projeto', PRICES_V3.projeto)
   batch.set(db.doc('counters/bookings'), { next: seq })
   await batch.commit()
 

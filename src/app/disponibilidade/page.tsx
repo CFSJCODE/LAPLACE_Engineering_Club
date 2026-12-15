@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/input'
 import { WorkstationSpec } from '@/components/WorkstationSpec'
 import { WORKSTATION_REFERENCIA, MONITOR_REFERENCIA } from '@/domain/workstation'
+import { currentUser } from '@/server/session'
+import { activeMembership } from '@/server/memberships'
 import { loadCatalog, alternativeDates, type PlanAvailability, type StationAvailability } from '@/server/catalog'
 import { loadSettings, nowMs } from '@/server/config'
 import { upcomingBookableDates, formatBusinessDate, formatHours, isIsoDate } from '@/domain/dates'
@@ -35,7 +37,9 @@ export default async function DisponibilidadePage({ searchParams }: Props) {
   const date = sp.data && isIsoDate(sp.data) ? sp.data : dates[0]!
   const equipment = isEquipmentFilter(sp.equipamento) ? sp.equipamento : null
   const focusPlan: PlanCode | null = isPlanCode(sp.plano) ? sp.plano : equipment ? minimumPlanFor(equipment) : null
-  const catalog = await loadCatalog(date, equipment)
+  const me = await currentUser()
+  const vip = me ? await activeMembership(me.id) : null
+  const catalog = await loadCatalog(date, equipment, vip?.terms.horizonDays)
   const bookable = catalog.stations.some((s) => s.plans.some((p) => p.status === 'disponivel'))
   const alternatives = !bookable && catalog.dateCheck.ok ? await alternativeDates(dates.filter((d) => d !== date).slice(0, 8), focusPlan ?? 'projeto') : []
 

@@ -61,7 +61,7 @@ export async function requestUpgrade(
     }
 
     // Créditos reconhecidos: diária original + adicionais de upgrades aplicados.
-    const credits = b.baseAmount + ups.filter((u) => u.status === 'aplicado').reduce((s, u) => s + u.additional, 0)
+    const credits = b.baseAmount + (b.vipCreditValue ?? 0) + ups.filter((u) => u.status === 'aplicado').reduce((s, u) => s + u.additional, 0)
     const target = version.prices[input.toPlan]
     const additional = upgradeAdditional(target, credits)
 

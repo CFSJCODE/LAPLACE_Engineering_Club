@@ -6,7 +6,7 @@
 
 [![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
 ![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-65%20aprovados-2EAD33?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-73%20aprovados-2EAD33?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
@@ -67,6 +67,8 @@ A plataforma tem uma área pública e um painel interno. O painel mostra a cada 
 | **Pessoas e papéis** | Administração | Clientes e equipe, e-mail confirmado, número de reservas e troca de papel registrada (ninguém muda o próprio papel) |
 | **Preços e custos** | Administração | Tabelas de preço versionadas com data de início (reservas mantêm a tabela com que foram feitas) e parâmetros de custo do faturamento |
 | **Registro de ações** | Administração | Quem fez o quê e quando, com filtro por ação e destaque das ações sensíveis |
+| **Assinatura VIP** | Cliente | Mensal ou anual: diárias inclusas por ciclo, desconto além delas, agenda de 90 dias e escolha entre usar o crédito ou pagar com desconto |
+| **Assinaturas VIP (admin)** | Administração | Vagas ocupadas, receita mensal recorrente e vigência de cada assinatura |
 | **Equipamentos monitorados** | Administração | Cadastro de workstations, impressora 3D e nobreak com chave própria por equipamento (mostrada uma vez, guardada como hash) e troca de chave |
 | **Painel técnico** | Recepção e administração | Atualiza a cada 15 s. Workstations: CPU, GPU, temperaturas, memória, disco, tempo ligada, instalação e última atualização do Windows. Impressora 3D: estado, início, agora, tempo restante, previsão de término, camadas, temperaturas, filamento no rolo, umidade e temperatura do filamento, gasto e previsão até o fim em g/kg e %. Nobreak: queda de energia, bateria, carregando, autonomia, tensões e carga. Alertas e eventos recentes |
 | **Operação** | Recepção | Agenda do dia, conferência de equipamentos, entrada e saída, manutenção com aviso às reservas afetadas |
@@ -77,14 +79,21 @@ A plataforma tem uma área pública e um painel interno. O painel mostra a cada 
 
 ## Tabela de preços
 
-Tabela vigente **v2 · custos reais · dez/2026**, calculada em [`docs/CUSTOS.md`](docs/CUSTOS.md) com custos pesquisados, 60% de ocupação e 15% de margem.
+Tabela vigente **v3 · planos e VIP · dez/2026**, calculada em [`docs/CUSTOS.md`](docs/CUSTOS.md) com custos pesquisados, 60% de ocupação e 15% de margem. Os degraus entre os planos acompanham o custo e a escassez de cada um (o osciloscópio é único).
 
 | Diária | Inclui | Preço |
 |---|---|---|
 | **Projeto** | Workstation Dell Pro Max Tower T2 e monitor Dell UltraSharp 52 | R$ 369 |
-| **Bancada** | Tudo de Projeto, mais estação de solda, fonte de bancada e multímetro | R$ 389 |
-| **Instrumentação** | Tudo de Bancada, mais osciloscópio e microscópio reservados | R$ 409 |
+| **Bancada** | Tudo de Projeto, mais estação de solda, fonte de bancada e multímetro | R$ 399 |
+| **Instrumentação** | Tudo de Bancada, mais osciloscópio e microscópio reservados | R$ 459 |
 | **Impressão 3D** | Preparo R$ 12, material R$ 0,20/g e máquina R$ 3,50/h | sob orçamento |
+
+| Assinatura VIP | Inclui | Preço |
+|---|---|---|
+| **VIP Mensal** | 6 diárias por mês em Projeto ou Bancada, 15% de desconto além delas, agenda de 90 dias | R$ 1.990/mês |
+| **VIP Anual** | O mesmo, com 20% de desconto além das inclusas; 12 meses pelo preço de 10 | R$ 19.900/ano |
+
+Instrumentação com crédito VIP paga só a diferença, com desconto. Créditos não acumulam entre ciclos e voltam se a diária for cancelada até 24 horas antes. São 8 vagas VIP.
 
 ## Tecnologias
 
@@ -182,7 +191,7 @@ Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 ```powershell
 npm run typecheck   # TypeScript estrito
 npm run lint        # ESLint
-npm test            # 65 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm test            # 73 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
 npm run build       # build de produção
 ```
 
@@ -190,7 +199,8 @@ Os testes de integração cobrem concorrência na reserva, ciclo de vida do paga
 
 ## Roteiro de demonstração
 
-1. **Início** (`/`): compare as três diárias (R$ 369, R$ 389, R$ 409, tabela v2 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +20 → +20 = 409 e os preços de impressão 3D.
+1. **Início** (`/`): compare as três diárias (R$ 369, R$ 399, R$ 459, tabela v3 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +30 → +60 = 459, o VIP e os preços de impressão 3D.
+1. **VIP** (`/vip`): assine o VIP Mensal ou Anual, aprove o pagamento no simulador e reserve uma Bancada com crédito: a reserva já nasce confirmada, sem cobrança.
 2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
 3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.
 4. Na revisão, tente bloquear sem aceitar a política (o erro aparece no campo). Aceite e bloqueie: começa a contagem de 10 minutos.

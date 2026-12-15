@@ -1,4 +1,5 @@
 import 'server-only'
+import type { VipTable } from '@/domain/membership'
 import { db } from './firebase'
 import { C, isLive, type AllocationDoc } from './store'
 import { loadSettings, nowMs, type Settings } from './config'
@@ -35,6 +36,8 @@ export type CatalogResult = {
   settings: Settings
   serverNow: string
   priceVersionLabel: string
+  prices: Record<PlanCode, Cents>
+  vip: VipTable | null
   plans: PlanInfo[]
   stations: StationAvailability[]
   pools: InstrumentPool[]
@@ -64,20 +67,20 @@ export type MaintenanceDoc = {
 }
 
 export type Impressao3D = { preparo: Cents; porGrama: Cents; porHora: Cents; maquina: string; materiais: string }
-export type PriceVersion = { id: string; label: string; prices: Record<PlanCode, Cents>; impressao3d: Impressao3D | null }
+export type PriceVersion = { id: string; label: string; prices: Record<PlanCode, Cents>; impressao3d: Impressao3D | null; vip: VipTable | null }
 
 /** Versão de preços vigente (a de maior início já alcançado). */
 export async function currentPriceVersion(): Promise<PriceVersion> {
   const snap = await db().collection(C.prices).where('validFrom', '<=', nowMs()).orderBy('validFrom', 'desc').limit(1).get()
   const d = snap.docs[0]
   if (!d) throw new Error('Tabela de preços vigente ausente: rode a carga de dados (npm run seed).')
-  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null }
+  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null, vip: d.get('vip') ?? null }
 }
 
 export async function priceVersion(id: string): Promise<PriceVersion> {
   const d = await db().collection(C.prices).doc(id).get()
   if (!d.exists) throw new Error(`Versão de preços ${id} ausente.`)
-  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null }
+  return { id: d.id, label: d.get('label'), prices: d.get('prices'), impressao3d: d.get('impressao3d') ?? null, vip: d.get('vip') ?? null }
 }
 
 type PlanDoc = { code: PlanCode; name: string; tier: number; purpose: string; includes: string[]; requirements: { type: string; quantity: number }[] }
@@ -95,6 +98,7 @@ export async function currentPrices() {
     versionId: version.id,
     label: version.label,
     impressao3d: version.impressao3d,
+    vip: version.vip,
     plans: plans.map((p) => ({ code: p.code, name: p.name, tier: p.tier, purpose: p.purpose, includes: p.includes, price: version.prices[p.code] })),
   }
 }
@@ -151,7 +155,8 @@ const POOL_REASON: Record<string, string> = {
   microscopio: 'O microscópio já está reservado ou em manutenção nessa data.',
 }
 
-export async function loadCatalog(date: string, equipment?: EquipmentFilter | null): Promise<CatalogResult> {
+/** horizonDays: antecedência maior para quem é VIP. */
+export async function loadCatalog(date: string, equipment?: EquipmentFilter | null, horizonDays?: number): Promise<CatalogResult> {
   await releaseExpiredHolds()
   const [settings, prices, reqs, resources, maint, live] = await Promise.all([
     loadSettings(),
@@ -162,7 +167,7 @@ export async function loadCatalog(date: string, equipment?: EquipmentFilter | nu
     liveAllocationsOn(date),
   ])
   const now = nowMs()
-  const dateCheck = checkBookableDate(date, new Date(now), settings)
+  const dateCheck = checkBookableDate(date, new Date(now), { ...settings, horizonDays: Math.max(settings.horizonDays, horizonDays ?? 0) })
   const pools = await instrumentPools(date, resources)
   const poolFree = new Map(pools.map((p) => [p.type, p.free]))
 
@@ -205,6 +210,8 @@ export async function loadCatalog(date: string, equipment?: EquipmentFilter | nu
     settings,
     serverNow: new Date(now).toISOString(),
     priceVersionLabel: prices.label,
+    prices: Object.fromEntries(prices.plans.map((p) => [p.code, p.price])) as Record<PlanCode, Cents>,
+    vip: prices.vip,
     plans: prices.plans,
     stations,
     pools,

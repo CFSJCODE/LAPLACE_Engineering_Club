@@ -14,6 +14,7 @@ function navFor(user: Props['user']) {
   const links = [
     { href: '/disponibilidade', label: 'Disponibilidade' },
     { href: '/#diarias', label: 'Diárias' },
+    { href: '/vip', label: 'VIP' },
   ]
   if (user) links.push({ href: '/minhas-reservas', label: 'Minhas reservas' })
   const home = user ? panelHome(user.role) : null

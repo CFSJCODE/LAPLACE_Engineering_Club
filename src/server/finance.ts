@@ -4,12 +4,14 @@ import { C, auditTx, audit, assertTransition } from './store'
 import { nowMs } from './config'
 import { releaseExpiredHolds } from './sweeper'
 import type { SessionUser } from './auth/service'
-import type { BookingDoc, ChargeDoc } from './model'
+import type { BookingDoc, ChargeDoc, MembershipDoc } from './model'
+import { MEMBERSHIPS } from './memberships'
+import { vipEndDate } from '@/domain/membership'
 import { requireStaff } from './operations'
 import { getPaymentProvider } from './payments/provider'
 import { DomainError } from '@/domain/errors'
 import { isIsoDate, daysBetween } from '@/domain/dates'
-import { computeFinanceReport, type ReportCharge } from '@/domain/finance-report'
+import { computeFinanceReport, type CreditDay, type ReportCharge } from '@/domain/finance-report'
 import { loadFinanceParams } from './admin'
 import type { ChargeStatus, BookingStatus } from '@/domain/states'
 
@@ -57,7 +59,7 @@ export async function financeOverview(user: SessionUser, from: string, to: strin
     db().collection(C.cases).orderBy('createdAt', 'desc').limit(50).get(),
   ])
   const all = chargeSnap.docs.map((d) => d.data() as ChargeDoc)
-  const bookingIds = [...new Set(all.map((c) => c.bookingId))]
+  const bookingIds = [...new Set(all.map((c) => c.bookingId).filter(Boolean))]
   const bookings = new Map<string, BookingDoc>()
   for (let i = 0; i < bookingIds.length; i += 100) {
     const refs = bookingIds.slice(i, i + 100).map((id) => db().collection(C.bookings).doc(id))
@@ -81,7 +83,8 @@ export async function financeOverview(user: SessionUser, from: string, to: strin
 
   const totals = { faturado: 0, recebido: 0, aReceber: 0, emConciliacao: 0, estornosPendentes: 0, estornado: 0 }
   for (const c of all) {
-    const bs = bookings.get(c.bookingId)?.status
+    // Assinatura VIP: vendida quando paga; não depende de reserva.
+    const bs = c.purpose === 'assinatura' ? (c.status === 'pendente' ? 'aguardando_pagamento' : 'confirmada') : bookings.get(c.bookingId)?.status
     if (['paga', 'estorno_pendente'].includes(c.status) && bs && SOLD.includes(bs)) totals.faturado += c.amount
     if (['paga', 'estorno_pendente', 'em_conciliacao'].includes(c.status)) totals.recebido += c.amount
     if (c.status === 'pendente' && bs && LIVE.includes(bs)) totals.aReceber += c.amount
@@ -104,7 +107,7 @@ export async function financeOverview(user: SessionUser, from: string, to: strin
       paidAt: iso(c.paidAt),
       bookingId: c.bookingId,
       bookingCode: c.bookingCode,
-      bookingStatus: bookings.get(c.bookingId)?.status ?? 'expirada',
+      bookingStatus: c.purpose === 'assinatura' ? (c.status === 'paga' ? 'confirmada' : c.status === 'pendente' ? 'aguardando_pagamento' : 'expirada') : (bookings.get(c.bookingId)?.status ?? 'expirada'),
       businessDate: c.businessDate,
       customerName: c.customerName,
       events: (events.get(c.id) ?? []).sort((a, z) => a.receivedAt.localeCompare(z.receivedAt)),
@@ -179,7 +182,7 @@ export async function financeReport(user: SessionUser, from: string, to: string)
     loadFinanceParams(),
   ])
   const all = chargeSnap.docs.map((d) => d.data() as ChargeDoc)
-  const ids = [...new Set(all.map((c) => c.bookingId))]
+  const ids = [...new Set(all.map((c) => c.bookingId).filter(Boolean))]
   const bookings = new Map<string, BookingDoc>()
   for (let i = 0; i < ids.length; i += 100) {
     const refs = ids.slice(i, i + 100).map((id) => db().collection(C.bookings).doc(id))
@@ -200,5 +203,39 @@ export async function financeReport(user: SessionUser, from: string, to: string)
       businessDate: c.businessDate,
     }]
   })
-  return { report: computeFinanceReport(rows, from, to, params), params }
+  const [vipRows, creditDays] = await Promise.all([subscriptionSlices(from, to), vipCreditDays(from, to)])
+  return { report: computeFinanceReport([...rows, ...vipRows], from, to, params, creditDays), params }
+}
+
+/**
+ * Receita das assinaturas VIP por competência: o valor pago é dividido em parcelas iguais,
+ * uma por ciclo mensal, reconhecidas no primeiro dia de cada ciclo.
+ */
+async function subscriptionSlices(from: string, to: string): Promise<ReportCharge[]> {
+  const snap = await db().collection(MEMBERSHIPS).where('status', '==', 'ativa').get()
+  const out: ReportCharge[] = []
+  for (const d of snap.docs) {
+    const m = d.data() as MembershipDoc
+    if (!m.startDate || !m.endDate || m.endDate <= from || m.startDate > to) continue
+    const charge = m.chargeId ? ((await db().collection(C.charges).doc(m.chargeId).get()).data() as ChargeDoc | undefined) : undefined
+    if (!charge) continue
+    const months = m.terms.months
+    const base = Math.floor(charge.amount / months)
+    for (let k = 0; k < months; k++) {
+      const date = vipEndDate(m.startDate, k)
+      if (date < from || date > to) continue
+      const amount = k === months - 1 ? charge.amount - base * (months - 1) : base
+      out.push({ amount, method: charge.method, purpose: 'assinatura', paid: charge.status === 'paga' || charge.status === 'estorno_pendente', refunded: charge.status === 'estornada', sold: true, bookingId: `${m.id}:${k}`, plan: null, businessDate: date })
+    }
+  }
+  return out
+}
+
+/** Diárias usadas com crédito VIP no período (contam no custo variável). */
+async function vipCreditDays(from: string, to: string): Promise<CreditDay[]> {
+  const snap = await db().collection(C.bookings).where('date', '>=', from).where('date', '<=', to).get()
+  return snap.docs
+    .map((d) => d.data() as BookingDoc)
+    .filter((b) => (b.vipCreditValue ?? 0) > 0 && SOLD.includes(b.status))
+    .map((b) => ({ bookingId: b.id, plan: b.plan, businessDate: b.date }))
 }

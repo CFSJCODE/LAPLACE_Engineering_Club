@@ -24,6 +24,8 @@ export const ACTION_LABEL: Record<string, string> = {
   tabela_precos_criada: 'Tabela de preços criada',
   parametros_custo_alterados: 'Parâmetros de custo alterados',
   equipamento_cadastrado: 'Equipamento cadastrado',
+  assinatura_solicitada: 'Assinatura VIP solicitada',
+  reserva_credito_vip: 'Reserva com crédito VIP',
   chave_equipamento_trocada: 'Chave de equipamento trocada',
   equipamento_removido: 'Equipamento removido',
 }

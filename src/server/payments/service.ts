@@ -6,7 +6,10 @@ import { C, lockId, auditTx, assertTransition, type AllocationDoc } from '../sto
 import { isDemoMode, nowMs } from '../config'
 import { releaseExpiredHolds, readLocks, failUpgradeTx } from '../sweeper'
 import type { SessionUser } from '../auth/service'
-import type { BookingDoc, ChargeDoc, UpgradeDoc } from '../model'
+import type { BookingDoc, ChargeDoc, MembershipDoc, UpgradeDoc } from '../model'
+import { MEMBERSHIPS } from '../memberships'
+import { businessToday } from '@/domain/dates'
+import { vipEndDate } from '@/domain/membership'
 import { DomainError } from '@/domain/errors'
 import { getPaymentProvider, signPayload, type ProviderEvent } from './provider'
 
@@ -88,6 +91,7 @@ export type WebhookOutcome =
   | 'cobranca_desconhecida'
   | 'estorno_confirmado'
   | 'ignorado'
+  | 'assinatura_ativada'
 
 const CASE_REASONS = ['valor_divergente', 'pagamento_tardio', 'reserva_cancelada'] as const
 type CaseReason = (typeof CASE_REASONS)[number]
@@ -130,6 +134,7 @@ export async function processWebhook(rawBody: string, signatureHeader: string | 
 }
 
 type EventContext = {
+  membership?: MembershipDoc | null
   charge: ChargeDoc | null
   booking: BookingDoc | null
   upgrade: UpgradeDoc | null
@@ -145,6 +150,11 @@ async function loadEventContext(tx: Transaction, event: ProviderEvent): Promise<
   const cSnap = await tx.get(db().collection(C.charges).doc(event.data.charge_id))
   if (!cSnap.exists) return empty
   const charge = cSnap.data() as ChargeDoc
+  if (charge.purpose === 'assinatura') {
+    const membership = charge.membershipId ? ((await tx.get(db().collection(MEMBERSHIPS).doc(charge.membershipId))).data() as MembershipDoc | undefined) ?? null : null
+    const caseSnaps = await tx.getAll(...CASE_REASONS.map((r) => db().collection(C.cases).doc(lockId(charge.id, r))))
+    return { ...empty, charge, membership, openCases: new Set(caseSnaps.filter((s) => s.exists).map((s) => s.get('reason') as string)) }
+  }
   const booking = (await tx.get(db().collection(C.bookings).doc(charge.bookingId))).data() as BookingDoc
   const upgrade = charge.upgradeId ? ((await tx.get(db().collection(C.upgrades).doc(charge.upgradeId))).data() as UpgradeDoc) : null
   const codes = booking.resources.filter((r) => (upgrade ? r.upgradeId === upgrade.id : r.upgradeId === null)).map((r) => r.code)
@@ -157,6 +167,7 @@ async function loadEventContext(tx: Transaction, event: ProviderEvent): Promise<
 }
 
 function applyEvent(tx: Transaction, event: ProviderEvent, ctx: EventContext): WebhookOutcome {
+  if (ctx.charge?.purpose === 'assinatura') return applyMembershipEvent(tx, event, ctx)
   const { charge: c, booking: b, upgrade } = ctx
   if (!c || !b) return 'cobranca_desconhecida'
   const now = nowMs()
@@ -249,6 +260,49 @@ function applyEvent(tx: Transaction, event: ProviderEvent, ctx: EventContext): W
   setCharge('em_conciliacao')
   const reason: CaseReason = b.status === 'cancelada' ? 'reserva_cancelada' : 'pagamento_tardio'
   openCase(reason, `Pagamento confirmado pelo provedor com a reserva ${b.code} em "${b.status}". A vaga não foi reativada; analisar estorno.`)
+  return 'conciliacao'
+}
+
+/**
+ * Cobrança de assinatura VIP: o pagamento confirmado ativa a assinatura a partir do dia do pagamento.
+ * Pagamento depois do prazo ou de assinatura substituída vai para a conciliação (não ativa nada).
+ */
+function applyMembershipEvent(tx: Transaction, event: ProviderEvent, ctx: EventContext): WebhookOutcome {
+  const c = ctx.charge!
+  const m = ctx.membership
+  const now = nowMs()
+  const chargeRef = db().collection(C.charges).doc(c.id)
+  const setCharge = (status: ChargeDoc['status'], extra: Partial<ChargeDoc> = {}) => {
+    assertTransition('cobranca', c.status, status)
+    tx.update(chargeRef, { status, updatedAt: now, ...extra })
+  }
+  const openCase = (reason: CaseReason, details: string) => {
+    if (ctx.openCases.has(reason)) return
+    tx.set(db().collection(C.cases).doc(lockId(c.id, reason)), { chargeId: c.id, bookingId: '', bookingCode: c.bookingCode, reason, details, status: 'aberto', createdAt: now, resolvedAt: null })
+  }
+  if (!m) return 'cobranca_desconhecida'
+  const mRef = db().collection(MEMBERSHIPS).doc(m.id)
+  if (event.type === 'refund.succeeded') return 'ignorado'
+  if (event.data.amount_cents !== c.amount || event.data.currency !== c.currency) {
+    if (c.status === 'pendente') setCharge('em_conciliacao')
+    openCase('valor_divergente', `Evento ${event.id} informou ${event.data.amount_cents} ${event.data.currency}; assinatura ${c.bookingCode} cobrada em ${c.amount} ${c.currency}.`)
+    return 'valor_divergente'
+  }
+  if (event.type === 'charge.failed' || event.type === 'charge.expired') {
+    if (c.status !== 'pendente') return 'ja_processada'
+    setCharge(event.type === 'charge.failed' ? 'recusada' : 'expirada')
+    if (m.status === 'aguardando_pagamento') tx.update(mRef, { status: event.type === 'charge.failed' ? 'recusada' : 'expirada', updatedAt: now })
+    return event.type === 'charge.failed' ? 'recusada' : 'expirada'
+  }
+  if (['paga', 'estorno_pendente', 'estornada', 'em_conciliacao'].includes(c.status)) return 'ja_processada'
+  if (c.status === 'pendente' && m.status === 'aguardando_pagamento' && c.expiresAt > now) {
+    const start = businessToday(new Date(now))
+    setCharge('paga', { paidAt: now })
+    tx.update(mRef, { status: 'ativa', startDate: start, endDate: vipEndDate(start, m.terms.months), activatedAt: now, updatedAt: now })
+    return 'assinatura_ativada'
+  }
+  setCharge('em_conciliacao')
+  openCase('pagamento_tardio', `Pagamento da assinatura ${c.bookingCode} confirmado com ela em "${m.status}". A assinatura não foi ativada; analisar estorno.`)
   return 'conciliacao'
 }
 

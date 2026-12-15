@@ -84,7 +84,7 @@ export default async function FaturamentoPage({ searchParams }: Props) {
         <div className="flex flex-col gap-8">
           <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat lead label="Receita bruta" value={formatBRL(r.receitaBruta)} hint={`${r.diarias} diárias vendidas`} />
-            <Stat label="Ticket médio" value={r.ticketMedio === null ? '—' : formatBRL(r.ticketMedio)} hint={`Upgrades: ${formatBRL(r.upgrades)}`} />
+            <Stat label="Ticket médio" value={r.ticketMedio === null ? '—' : formatBRL(r.ticketMedio)} hint={`Upgrades: ${formatBRL(r.upgrades)} · VIP: ${formatBRL(r.assinaturas)}`} />
             <Stat label="Margem de contribuição" value={formatBRL(r.margemContribuicao)} hint="Receita menos impostos, taxas e custo variável" />
             <Stat
               label="Resultado do período"

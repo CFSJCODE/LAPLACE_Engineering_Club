@@ -41,11 +41,11 @@ describe('pagamento e confirmação', () => {
     const { bookingId } = await createHold(ana, { stationId: st('BC-02'), date, plan: 'bancada', policyAccepted: true })
     let b = (await getBooking(ana, bookingId))!
     expect(b.status).toBe('aguardando_pagamento')
-    expect(b.baseAmount).toBe(38900)
+    expect(b.baseAmount).toBe(39900)
     expect(new Date(b.holdExpiresAt).getTime() - new Date(b.createdAt).getTime()).toBeCloseTo(10 * 60_000, -4)
 
     const charge = await startBookingCharge(ana, bookingId, 'pix')
-    expect(charge.amount).toBe(38900)
+    expect(charge.amount).toBe(39900)
     expect(charge.pixCopyPaste).toContain('SIMULADO')
     // Mesmo pedido repetido reaproveita a cobrança pendente.
     expect((await startBookingCharge(ana, bookingId, 'pix')).chargeId).toBe(charge.chargeId)
@@ -142,7 +142,7 @@ describe('cancelamento', () => {
     const date = dates[6]!
     const { bookingId, chargeId } = await holdAndPay(ana, 'BC-02', date, 'bancada')
     const r = await cancelBooking(ana, bookingId, 'Mudança de cronograma')
-    expect(r.refund?.amount).toBe(38900)
+    expect(r.refund?.amount).toBe(39900)
     let b = (await getBooking(ana, bookingId))!
     expect(b.status).toBe('cancelada')
     expect(b.cancelReason).toBe('Mudança de cronograma')
@@ -179,12 +179,12 @@ describe('manutenção', () => {
 })
 
 describe('upgrades (cenário obrigatório)', () => {
-  it('Projeto R$ 369 → Bancada +R$ 20 → Instrumentação +R$ 20; reenvio não lança duas vezes', async () => {
+  it('Projeto R$ 369 → Bancada +R$ 30 → Instrumentação +R$ 60; reenvio não lança duas vezes', async () => {
     const date = dates[9]!
     const { bookingId } = await holdAndPay(ana, 'BC-02', date, 'projeto')
 
     const u1 = await requestUpgrade(ana, { bookingId, toPlan: 'bancada', method: 'pix', idempotencyKey: 'up-ana-bancada-1' })
-    expect(u1.additional).toBe(2000)
+    expect(u1.additional).toBe(3000)
     const again = await requestUpgrade(ana, { bookingId, toPlan: 'bancada', method: 'pix', idempotencyKey: 'up-ana-bancada-1' })
     expect(again.reused).toBe(true)
     await expect(requestUpgrade(ana, { bookingId, toPlan: 'bancada', method: 'pix', idempotencyKey: 'up-ana-bancada-2' }))
@@ -194,7 +194,7 @@ describe('upgrades (cenário obrigatório)', () => {
     expect((await simulateProviderEvent(ana, charges[0]!._id, 'aprovar')).outcome).toBe('upgrade_aplicado')
 
     const u2 = await requestUpgrade(ana, { bookingId, toPlan: 'instrumentacao', method: 'pix', idempotencyKey: 'up-ana-instr-1' })
-    expect(u2.additional).toBe(2000)
+    expect(u2.additional).toBe(6000)
     charges = (await docs<{ purpose: string; status: string }>('charges', ['bookingId', '==', bookingId], ['purpose', '==', 'upgrade'])).filter((c) => c.status === 'pendente')
     expect((await simulateProviderEvent(ana, charges[0]!._id, 'aprovar')).outcome).toBe('upgrade_aplicado')
 
@@ -202,10 +202,10 @@ describe('upgrades (cenário obrigatório)', () => {
     expect(b.plan).toBe('instrumentacao')
     expect(b.originalPlan).toBe('projeto')
     const paid = b.charges.filter((c) => c.status === 'paga').reduce((s, c) => s + c.amount, 0)
-    expect(paid).toBe(40900)
+    expect(paid).toBe(45900)
     expect(b.resources.filter((r) => r.status === 'ativa').map((r) => r.code).sort()).toEqual(['BC-02', 'MIC-01', 'OSC-01'])
     const mine = await listMyBookings(ana)
-    expect(mine.find((x) => x.id === bookingId)!.amount).toBe(40900)
+    expect(mine.find((x) => x.id === bookingId)!.amount).toBe(45900)
   })
 
   it('upgrade recusado mantém o plano original e libera os recursos extras', async () => {

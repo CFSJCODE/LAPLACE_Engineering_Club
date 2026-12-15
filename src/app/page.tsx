@@ -90,6 +90,18 @@ export default async function HomePage() {
             Precisou medir: Instrumentação por mais {formatBRL(up2, { whole: true })}. No fim do dia, {formatBRL(p.projeto + up1 + up2, { whole: true })}, o mesmo preço de quem reservou Instrumentação desde cedo.
           </p>
         </div>
+        {prices.vip && (
+          <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-cobre/60 bg-ink-raised p-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-[68ch]">
+              <h3 className="text-xl">Vem toda semana? Assine o VIP.</h3>
+              <p className="mt-2 text-ink-muted">
+                {prices.vip['vip-mensal'].creditsPerCycle} diárias por mês já pagas, desconto no que passar disso e agenda aberta {prices.vip['vip-mensal'].horizonDays} dias à frente.
+                VIP Mensal por {formatBRL(prices.vip['vip-mensal'].price, { whole: true })} ou VIP Anual por {formatBRL(prices.vip['vip-anual'].price, { whole: true })}, 12 meses pelo preço de {Math.round(prices.vip['vip-anual'].price / prices.vip['vip-mensal'].price)}.
+              </p>
+            </div>
+            <Button asChild className="shrink-0"><Link href="/vip">Conhecer o VIP</Link></Button>
+          </div>
+        )}
         {prices.impressao3d && <Impressao3DBox t={prices.impressao3d} />}
         <div className="mt-4">
           <WorkstationSpec />

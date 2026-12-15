@@ -8,7 +8,7 @@ export const isDemoMode = () => process.env.DEMO_MODE === 'true'
 export const isLocalDemo = () => isDemoMode() && usingEmulator()
 export const appUrl = () => process.env.APP_URL ?? 'http://localhost:3100'
 
-export type Settings = BusinessCalendar & { holdMinutes: number }
+export type Settings = BusinessCalendar & { holdMinutes: number; vipMaxMembers: number }
 
 /** Expediente e regras operacionais (settings/business). Sem documento, valem os padrões do domínio. */
 export async function loadSettings(): Promise<Settings> {
@@ -21,6 +21,7 @@ export async function loadSettings(): Promise<Settings> {
     openWeekdays: d.openWeekdays ?? DEFAULT_CALENDAR.openWeekdays,
     horizonDays: d.horizonDays ?? DEFAULT_CALENDAR.horizonDays,
     holdMinutes: d.holdMinutes ?? Number(process.env.HOLD_MINUTES ?? 10),
+    vipMaxMembers: d.vipMaxMembers ?? 8,
   }
 }
 

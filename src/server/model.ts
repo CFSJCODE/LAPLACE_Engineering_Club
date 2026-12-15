@@ -18,6 +18,12 @@ export type BookingDoc = {
   priceVersionId: string
   priceVersionLabel: string
   baseAmount: number
+  /** Assinatura VIP que deu desconto ou crédito a esta diária. */
+  vipMembershipId?: string | null
+  /** Ciclo mensal da assinatura em que a diária caiu. */
+  vipCycle?: number | null
+  /** Valor de tabela coberto por um crédito VIP (conta como já pago em upgrades). */
+  vipCreditValue?: number
   status: BookingStatus
   holdExpiresAt: number
   createdAt: number
@@ -44,13 +50,15 @@ export type BookingDoc = {
 
 export type ChargeDoc = {
   id: string
+  /** Vazio em cobranças de assinatura. */
   bookingId: string
   bookingCode: string
   customerId: string
   customerName: string
   businessDate: string
   upgradeId: string | null
-  purpose: 'diaria' | 'upgrade'
+  purpose: 'diaria' | 'upgrade' | 'assinatura'
+  membershipId?: string | null
   method: 'pix' | 'cartao'
   amount: number
   currency: 'BRL'
@@ -76,4 +84,25 @@ export type UpgradeDoc = {
   createdBy: string
   createdAt: number
   appliedAt: number | null
+}
+
+export type MembershipStatus = 'aguardando_pagamento' | 'ativa' | 'recusada' | 'expirada' | 'cancelada'
+
+export type MembershipDoc = {
+  id: string
+  code: string
+  customerId: string
+  customerName: string
+  customerEmail: string
+  vipCode: import('@/domain/membership').VipCode
+  terms: import('@/domain/membership').VipTerms
+  priceVersionId: string
+  status: MembershipStatus
+  /** Primeiro dia coberto (dia do pagamento) e primeiro dia já não coberto. */
+  startDate: string | null
+  endDate: string | null
+  chargeId: string | null
+  createdAt: number
+  updatedAt: number
+  activatedAt: number | null
 }

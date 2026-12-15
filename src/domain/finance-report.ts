@@ -31,16 +31,20 @@ export const DAYS_PER_MONTH = 30.4375
 export type ReportCharge = {
   amount: Cents
   method: 'pix' | 'cartao'
-  purpose: 'diaria' | 'upgrade'
+  /** Assinatura VIP entra como parcela mensal (receita reconhecida no mês do ciclo). */
+  purpose: 'diaria' | 'upgrade' | 'assinatura'
   /** Cobrança paga e mantida (paga ou com estorno ainda pendente). */
   paid: boolean
   refunded: boolean
   /** A reserva foi vendida (confirmada, em uso ou concluída). */
   sold: boolean
   bookingId: string
-  plan: PlanCode
+  plan: PlanCode | null
   businessDate: string
 }
+
+/** Diária coberta por crédito VIP: sem cobrança própria, mas com custo variável. */
+export type CreditDay = { bookingId: string; plan: PlanCode; businessDate: string }
 
 export type FinanceReport = {
   days: number
@@ -57,6 +61,8 @@ export type FinanceReport = {
   diarias: number
   ticketMedio: Cents | null
   upgrades: Cents
+  /** Parcelas mensais das assinaturas VIP reconhecidas no período. */
+  assinaturas: Cents
   estornado: Cents
   porPlano: { plan: PlanCode; diarias: number; receita: Cents; custoVariavel: Cents; margem: Cents }[]
   porMetodo: { method: 'pix' | 'cartao'; receita: Cents; taxas: Cents }[]
@@ -69,7 +75,7 @@ const round = (v: number) => Math.round(v)
  * Relatório por competência (data de uso): conta só cobranças pagas de reservas vendidas.
  * Impostos e taxas incidem sobre cada cobrança; o custo variável, uma vez por diária vendida.
  */
-export function computeFinanceReport(charges: readonly ReportCharge[], from: string, to: string, p: FinanceParams = DEFAULT_FINANCE_PARAMS): FinanceReport {
+export function computeFinanceReport(charges: readonly ReportCharge[], from: string, to: string, p: FinanceParams = DEFAULT_FINANCE_PARAMS, creditDays: readonly CreditDay[] = []): FinanceReport {
   const days = daysBetween(from, to) + 1
   const sold = charges.filter((c) => c.paid && c.sold)
   const serie = new Map<string, { receita: Cents; diarias: Set<string> }>()
@@ -80,6 +86,7 @@ export function computeFinanceReport(charges: readonly ReportCharge[], from: str
   let receitaBruta = 0
   let taxas = 0
   let upgrades = 0
+  let assinaturas = 0
   const bookings = new Map<string, PlanCode>()
 
   for (const c of sold) {
@@ -88,6 +95,12 @@ export function computeFinanceReport(charges: readonly ReportCharge[], from: str
     taxas += fee
     porMetodo[c.method].receita += c.amount
     porMetodo[c.method].taxas += fee
+    if (c.purpose === 'assinatura' || !c.plan) {
+      assinaturas += c.amount
+      const day = serie.get(c.businessDate)
+      if (day) day.receita += c.amount
+      continue
+    }
     if (c.purpose === 'upgrade') upgrades += c.amount
     bookings.set(c.bookingId, c.plan)
     const plan = porPlano.get(c.plan)!
@@ -98,6 +111,13 @@ export function computeFinanceReport(charges: readonly ReportCharge[], from: str
       day.receita += c.amount
       day.diarias.add(c.bookingId)
     }
+  }
+
+  for (const d of creditDays) {
+    if (d.businessDate < from || d.businessDate > to || bookings.has(d.bookingId)) continue
+    bookings.set(d.bookingId, d.plan)
+    porPlano.get(d.plan)!.diarias.add(d.bookingId)
+    serie.get(d.businessDate)?.diarias.add(d.bookingId)
   }
 
   const impostos = round(receitaBruta * p.taxRate)
@@ -121,6 +141,7 @@ export function computeFinanceReport(charges: readonly ReportCharge[], from: str
     diarias: bookings.size,
     ticketMedio: bookings.size > 0 ? round(receitaBruta / bookings.size) : null,
     upgrades,
+    assinaturas,
     estornado: charges.filter((c) => c.refunded).reduce((s, c) => s + c.amount, 0),
     porPlano: PLAN_CODES.map((plan) => {
       const v = porPlano.get(plan)!

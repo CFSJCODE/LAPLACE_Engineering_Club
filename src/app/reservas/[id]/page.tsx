@@ -55,7 +55,7 @@ export default async function ReservaPage({ params }: Props) {
       priceVersion(raw.priceVersionId as string),
       db().collection(C.upgrades).where('bookingId', '==', b.id).where('status', '==', 'aplicado').get(),
     ])
-    const credits = b.baseAmount + applied.docs.reduce((s, d) => s + (d.get('additional') as number), 0)
+    const credits = b.baseAmount + b.vipCreditValue + applied.docs.reduce((s, d) => s + (d.get('additional') as number), 0)
     upgradeOptions = PLAN_CODES.filter((p) => PLAN_TIER[p] > PLAN_TIER[b.plan] && PLAN_TIER[p] <= (raw.stationMaxTier as number)).map((p) => ({
       plan: p,
       label: PLAN_LABEL[p],
@@ -183,7 +183,7 @@ export default async function ReservaPage({ params }: Props) {
               <CardDescription>Tudo o que foi cobrado e estornado nesta reserva.</CardDescription>
             </CardHeader>
             {b.charges.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma cobrança gerada ainda.</p>
+              <p className="text-sm text-muted-foreground">{b.vipCreditValue > 0 ? `Diária coberta por 1 crédito VIP (valor de tabela ${formatBRL(b.vipCreditValue)}).` : "Nenhuma cobrança gerada ainda."}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-ink-line">
                 {b.charges.map((c) => (

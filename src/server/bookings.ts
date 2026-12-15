@@ -12,8 +12,10 @@ import { DomainError } from '@/domain/errors'
 import { type PlanCode, PLAN_TIER, PLAN_LABEL, isPlanCode } from '@/domain/plans'
 import type { BookingStatus, ChargeStatus, VisitStatus } from '@/domain/states'
 import { getPaymentProvider } from './payments/provider'
+import { activeMembership, creditsUsedTx } from './memberships'
+import { vipCycle, vipQuote } from '@/domain/membership'
 
-export type HoldInput = { stationId: string; date: string; plan: PlanCode; policyAccepted: boolean; requestKey?: string }
+export type HoldInput = { stationId: string; date: string; plan: PlanCode; policyAccepted: boolean; requestKey?: string; /** VIP: false para pagar com desconto e guardar o crédito. */ useCredit?: boolean }
 
 const LIVE_BOOKING: BookingStatus[] = ['aguardando_pagamento', 'confirmada', 'em_uso']
 export const isStaff = (u: SessionUser) => u.role === 'operacao' || u.role === 'admin' || u.role === 'financeiro'
@@ -35,7 +37,10 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
 
   await releaseExpiredHolds()
   const settings = await loadSettings()
-  const dateCheck = checkBookableDate(input.date, new Date(nowMs()), settings)
+  // VIP: agenda aberta por mais tempo enquanto a assinatura vale; desconto e crédito só nas datas cobertas.
+  const vipToday = await activeMembership(user.id)
+  const horizonDays = vipToday ? Math.max(settings.horizonDays, vipToday.terms.horizonDays) : settings.horizonDays
+  const dateCheck = checkBookableDate(input.date, new Date(nowMs()), { ...settings, horizonDays })
   if (!dateCheck.ok) throw new DomainError('DATA_INVALIDA', dateCheck.message)
   const [version, reqs, policySnap] = await Promise.all([
     currentPriceVersion(),
@@ -44,8 +49,10 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
   ])
   const policyDoc = policySnap.docs[0]
   if (!policyDoc) throw new Error('Política de cancelamento vigente ausente.')
-  const price = version.prices[input.plan]
+  const tablePrice = version.prices[input.plan]
   const needs = reqs.get(input.plan) ?? []
+  const vip = vipToday && vipToday.startDate && vipToday.endDate && input.date < vipToday.endDate ? vipToday : null
+  const cycle = vip ? vipCycle(vip.startDate!, input.date) : null
 
   return fs.runTransaction(async (tx) => {
     // ---- leituras ----
@@ -88,6 +95,11 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
     }
     const counterRef = fs.collection(C.counters).doc('bookings')
     const counter = ((await tx.get(counterRef)).get('next') as number | undefined) ?? 1001
+    const creditsUsed = vip && cycle !== null ? await creditsUsedTx(tx, vip.id, cycle) : 0
+    const quote = vip ? vipQuote(version.prices, input.plan, vip.terms, input.useCredit === false ? 0 : vip.terms.creditsPerCycle - creditsUsed) : null
+    const price = quote ? quote.amount : tablePrice
+    /** Crédito que cobre a diária inteira: a reserva já nasce confirmada, sem cobrança. */
+    const paidByCredit = quote !== null && quote.usesCredit && quote.amount === 0
 
     // ---- decisão ----
     if (busy.has(station.code)) {
@@ -123,19 +135,24 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
       priceVersionId: version.id,
       priceVersionLabel: version.label,
       baseAmount: price,
-      status: 'aguardando_pagamento',
-      holdExpiresAt,
+      vipMembershipId: vip?.id ?? null,
+      vipCycle: cycle,
+      vipCreditValue: quote?.usesCredit ? quote.creditValue : 0,
+      status: paidByCredit ? 'confirmada' : 'aguardando_pagamento',
+      holdExpiresAt: paidByCredit ? now : holdExpiresAt,
       createdAt: now,
       updatedAt: now,
-      confirmedAt: null,
+      confirmedAt: paidByCredit ? now : null,
       cancelledAt: null,
       cancelReason: null,
       maintenanceAlert: false,
       policy: { id: policyDoc.id, version: pol.version, summary: pol.summary, fullRefundHoursBefore: pol.fullRefundHoursBefore },
       policyAcceptedAt: now,
       requestKey: input.requestKey ?? null,
-      resources: chosen.map((r) => ({ code: r.code, name: r.name, type: r.type, status: 'bloqueada', upgradeId: null })),
-      visit: null,
+      resources: chosen.map((r) => ({ code: r.code, name: r.name, type: r.type, status: paidByCredit ? 'ativa' : 'bloqueada', upgradeId: null })),
+      visit: paidByCredit
+        ? { status: 'agendada', equipmentCheckedAt: null, equipmentCheckedBy: null, checkedInAt: null, checkedInBy: null, checkedOutAt: null, checkedOutBy: null, notes: null }
+        : null,
     }
     tx.set(counterRef, { next: counter + 1 }, { merge: true })
     tx.create(ref, booking)
@@ -146,8 +163,8 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
         date: input.date,
         bookingId: ref.id,
         upgradeId: null,
-        status: 'bloqueada',
-        expiresAt: holdExpiresAt,
+        status: paidByCredit ? 'ativa' : 'bloqueada',
+        expiresAt: paidByCredit ? null : holdExpiresAt,
       }
       tx.set(fs.collection(C.allocations).doc(lockId(r.code, input.date)), lock)
     }
@@ -156,10 +173,10 @@ export async function createHold(user: SessionUser, input: HoldInput, store?: Fi
     auditTx(tx, {
       actorId: user.id,
       actorRole: user.role,
-      action: 'bloqueio_criado',
+      action: paidByCredit ? 'reserva_credito_vip' : 'bloqueio_criado',
       entity: 'bookings',
       entityId: ref.id,
-      data: { code, date: input.date, plan: input.plan, resources: chosen.map((c) => c.code), price },
+      data: { code, date: input.date, plan: input.plan, resources: chosen.map((c) => c.code), price, tablePrice, vip: vip?.code ?? null },
     })
     return { bookingId: ref.id, reused: false }
   })
@@ -177,6 +194,7 @@ export type BookingDetail = {
   plan: PlanCode
   originalPlan: PlanCode
   baseAmount: number
+  vipCreditValue: number
   status: BookingStatus
   holdExpiresAt: string
   createdAt: string
@@ -239,6 +257,7 @@ export async function readBooking(b: BookingDoc): Promise<BookingDetail> {
     plan: b.plan,
     originalPlan: b.originalPlan,
     baseAmount: b.baseAmount,
+    vipCreditValue: b.vipCreditValue ?? 0,
     status: b.status,
     holdExpiresAt: new Date(b.holdExpiresAt).toISOString(),
     createdAt: new Date(b.createdAt).toISOString(),

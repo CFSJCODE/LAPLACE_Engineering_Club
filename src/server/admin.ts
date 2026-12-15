@@ -70,7 +70,7 @@ export async function adminOverview(user: SessionUser): Promise<AdminOverview> {
   const status = new Map(monthDocs.map((b) => [b.id, b.status]))
   for (const c of charges.docs) {
     const s = c.get('status') as string
-    const bs = status.get(c.get('bookingId'))
+    const bs = c.get('purpose') === 'assinatura' ? (s === 'pendente' ? 'aguardando_pagamento' : 'confirmada') : status.get(c.get('bookingId'))
     if (String(c.get('businessDate')).slice(0, 7) !== today.slice(0, 7)) continue
     if (['paga', 'estorno_pendente'].includes(s) && bs && ['confirmada', 'em_uso', 'concluida'].includes(bs)) monthRevenue += c.get('amount')
     if (s === 'pendente' && bs && LIVE.includes(bs)) aReceber += c.get('amount')
@@ -252,6 +252,7 @@ export async function createPriceVersion(user: SessionUser, raw: z.input<typeof 
     validFrom,
     prices: { projeto: input.projeto, bancada: input.bancada, instrumentacao: input.instrumentacao },
     impressao3d: current.docs[0]?.get('impressao3d') ?? null,
+    vip: current.docs[0]?.get('vip') ?? null,
     createdBy: user.id,
     createdAt: nowMs(),
   })

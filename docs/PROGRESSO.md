@@ -27,7 +27,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | E-mails | **simulado** | caixa em `/demo/emails` |
 | Varredura periódica de bloqueios | não validado | `instrumentation.ts`; a varredura em si é testada |
 | Telas em 390 e 1440 px sem rolagem horizontal | verificado | `docs/evidencias/*` e medição no navegador (375 px) |
-| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 64 testes, build ok |
+| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 73 testes, build ok |
 
 ## Módulos seguintes
 
@@ -66,4 +66,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Coletor das workstations (`coletores/workstation.ps1`) | Verificado enviando dados reais desta máquina ao ambiente local |
 | Ponte da impressora Bambu (MQTT LAN) e do nobreak (NUT) | Escrita e conferida por sintaxe; falta testar com os aparelhos reais |
 | Equipamentos reais ligados ao painel | Pendente: o laboratório ainda não opera; o painel mostra dados simulados identificados |
+| Tabela v3: degraus de R$ 30 e R$ 60 entre os planos, descrições dos planos revistas | Verificado; preços cobertos pelos testes de reserva e upgrade |
+| Assinatura VIP mensal e anual: pagamento simulado pelo webhook, créditos por ciclo, desconto, agenda de 90 dias, 8 vagas | Verificado em 1440 px e 390 px; regras cobertas por testes unitários e de banco |
+| Faturamento com a assinatura em parcelas mensais e o custo das diárias por crédito | Verificado por teste |
 | Fabricação e clube (próximos módulos) | Pendente |

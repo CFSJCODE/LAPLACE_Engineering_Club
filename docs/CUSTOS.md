@@ -19,6 +19,34 @@ Estudo que define a tabela de preços **v2 · custos reais · dez/2026**. Os pre
 
 Com 60% de ocupação (66 das 110 diárias do mês), a operação fecha o mês com cerca de **R$ 4.213 de resultado, 16,6% da receita**. O equilíbrio fica em **54 diárias por mês (49% de ocupação)**. Abaixo de 50%, o mês fecha no prejuízo.
 
+## Tabela v3 · planos e VIP (14/12/2026)
+
+A v3 mantém os custos da v2 e corrige a escada entre os planos, que estava plana demais (R$ 20 por degrau):
+
+| Diária | v2 | v3 | Degrau | Por quê |
+|---|---|---|---|---|
+| Projeto | R$ 369 | **R$ 369** | — | Já estava no piso calculado (R$ 367,29). |
+| Bancada | R$ 389 | **R$ 399** | + R$ 30 | Cobre o custo variável maior (pontas, fluxo, desgaste) com folga sobre o piso de R$ 380,77. |
+| Instrumentação | R$ 409 | **R$ 459** | + R$ 60 | O osciloscópio é único: só existe uma diária dessas por dia, e ela ocupa os instrumentos que nenhuma outra estação pode usar. |
+
+### Assinatura VIP
+
+Para quem vem toda semana. Cada ciclo dura um mês a partir do pagamento.
+
+| | VIP Mensal | VIP Anual |
+|---|---|---|
+| Preço | **R$ 1.990/mês** | **R$ 19.900/ano** (12 meses pelo preço de 10) |
+| Diárias inclusas por ciclo | 6, em Projeto ou Bancada | 6, em Projeto ou Bancada |
+| Instrumentação com crédito | paga só a diferença com desconto (R$ 51) | paga só a diferença com desconto (R$ 48) |
+| Desconto nas diárias além das inclusas | 15% | 20% |
+| Agenda | 90 dias à frente (avulsas: 60) | 90 dias à frente |
+| Custo efetivo de cada diária inclusa | R$ 331,67 (17% abaixo da Bancada) | R$ 276,39 (31% abaixo da Bancada) |
+
+- **Créditos não acumulam** entre ciclos. Cancelar até 24 horas antes devolve o crédito; depois disso ele é consumido, como na diária avulsa.
+- **Vagas limitadas a 8 assinaturas** (configurável em `settings/business.vipMaxMembers`). Com todas usando os 6 créditos, são 48 das 110 diárias do mês (44%), e sobram estações para as avulsas.
+- **Margem de contribuição por diária inclusa** (receita líquida de imposto e taxa, menos o custo variável de Bancada): R$ 286 no Mensal e R$ 236 no Anual. O custo fixo por diária é de R$ 274 com 60% de ocupação e de R$ 235 com 70%. O Mensal paga a sua parte do custo fixo a partir de 58% de ocupação; o Anual, a partir de 70%. O Anual troca margem por receita garantida de 12 meses e só se paga com a casa cheia, por isso as vagas são limitadas.
+- **Faturamento:** a assinatura entra como receita em parcelas mensais (uma por ciclo), e as diárias usadas com crédito entram no custo variável do dia em que foram usadas.
+
 ## Por que a diária subiu tanto
 
 Cada estação usa a workstation e o monitor de referência pedidos: Dell Pro Max Tower T2 e Dell UltraSharp 52. Só esse conjunto soma cerca de **R$ 64.400 por estação** e responde por **82% do investimento**. Pagar o conjunto em 5 anos custa R$ 5.367 por mês, quase um terço dos custos fixos. A tabela v1 foi feita antes dessa escolha de equipamento e não cobria esse custo.

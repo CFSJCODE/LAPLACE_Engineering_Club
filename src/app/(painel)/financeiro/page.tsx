@@ -145,7 +145,7 @@ export default async function FinanceiroPage({ searchParams }: Props) {
                         <td className="p-3"><span className="font-mono">{c.bookingCode}</span><br /><span className="text-xs text-muted-foreground">{BOOKING_LABEL[c.bookingStatus]}</span></td>
                         <td className="p-3">{c.businessDate.split('-').reverse().join('/')}</td>
                         <td className="p-3">{c.customerName}</td>
-                        <td className="p-3">{c.purpose === 'upgrade' ? 'Upgrade' : 'Diária'} · {c.method === 'pix' ? 'Pix' : 'Cartão'}</td>
+                        <td className="p-3">{c.purpose === 'upgrade' ? 'Upgrade' : c.purpose === 'assinatura' ? 'Assinatura VIP' : 'Diária'} · {c.method === 'pix' ? 'Pix' : 'Cartão'}</td>
                         <td className="p-3 font-mono">{formatBRL(c.amount)}</td>
                         <td className="p-3"><Badge tone={CHARGE_TONE[c.status as ChargeStatus]}>{CHARGE_LABEL[c.status as ChargeStatus]}</Badge></td>
                         <td className="p-3 text-xs text-muted-foreground">

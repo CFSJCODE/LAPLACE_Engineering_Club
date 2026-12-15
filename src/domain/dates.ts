@@ -95,8 +95,9 @@ const longFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'lo
 const shortFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: '2-digit', month: 'short' })
 const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'short' })
 
-export function formatBusinessDate(isoDate: string, style: 'long' | 'short' | 'weekday' = 'long'): string {
+export function formatBusinessDate(isoDate: string, style: 'long' | 'short' | 'weekday' | 'numeric' = 'long'): string {
   const d = new Date(`${isoDate}T12:00:00Z`)
+  if (style === 'numeric') return `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}/${isoDate.slice(0, 4)}`
   if (style === 'short') return shortFmt.format(d).replace('.', '')
   if (style === 'weekday') return weekdayFmt.format(d).replace('.', '')
   return longFmt.format(d)

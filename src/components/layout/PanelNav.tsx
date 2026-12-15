@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Cpu, LayoutDashboard, CalendarDays, Wrench, ReceiptText, ChartColumn, Calculator, Users, Tags, ScrollText, ClipboardList } from 'lucide-react'
+import { Activity, Cpu, Crown, LayoutDashboard, CalendarDays, Wrench, ReceiptText, ChartColumn, Calculator, Users, Tags, ScrollText, ClipboardList } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Role } from '@/server/roles'
 
@@ -18,6 +18,7 @@ export const PANEL_GROUPS: Group[] = [
       { href: '/admin/reservas', label: 'Reservas', icon: ClipboardList, roles: ['admin'] },
       { href: '/admin/pessoas', label: 'Pessoas e papéis', icon: Users, roles: ['admin'] },
       { href: '/admin/precos', label: 'Preços e custos', icon: Tags, roles: ['admin'] },
+      { href: '/admin/assinaturas', label: 'Assinaturas VIP', icon: Crown, roles: ['admin'] },
       { href: '/admin/equipamentos', label: 'Equipamentos monitorados', icon: Cpu, roles: ['admin'] },
       { href: '/admin/registro', label: 'Registro de ações', icon: ScrollText, roles: ['admin'] },
     ],

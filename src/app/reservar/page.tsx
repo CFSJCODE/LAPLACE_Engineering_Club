@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { HoldForm } from './HoldForm'
 import { requireUser } from '@/server/session'
 import { loadCatalog } from '@/server/catalog'
+import { vipStatus, creditsLeftOn } from '@/server/memberships'
+import { vipQuote } from '@/domain/membership'
 import { db } from '@/server/firebase'
 import { C } from '@/server/store'
 import { nowMs } from '@/server/config'
@@ -38,10 +40,16 @@ export default async function ReservarPage({ searchParams }: Props) {
     )
   }
   const plan = sp.plano
-  const catalog = await loadCatalog(sp.data)
+  const vip = await vipStatus(user)
+  const coversDate = vip && sp.data < vip.membership.endDate!
+  const catalog = await loadCatalog(sp.data, null, vip?.membership.terms.horizonDays)
   const station = catalog.stations.find((s) => s.code === sp.estacao)
   const availability = station?.plans.find((p) => p.plan === plan)
   const price = catalog.plans.find((p) => p.code === plan)!
+  // Créditos do ciclo em que a data cai (pode não ser o ciclo de hoje).
+  const cycleCredits = vip && coversDate ? await creditsLeftOn(vip.membership, sp.data) : 0
+  const withCredit = vip && coversDate && catalog.vip ? vipQuote(catalog.prices, plan, vip.membership.terms, cycleCredits) : null
+  const withoutCredit = vip && coversDate ? vipQuote(catalog.prices, plan, vip.membership.terms, 0) : null
   const policySnap = await db().collection(C.policies).where('validFrom', '<=', nowMs()).orderBy('validFrom', 'desc').limit(1).get()
   const policy = (policySnap.docs[0]?.get('summary') as string | undefined) ?? 'Política vigente indisponível.'
 
@@ -58,10 +66,21 @@ export default async function ReservarPage({ searchParams }: Props) {
             <dd className="font-semibold">{PLAN_LABEL[plan]}: {price.includes.join(', ')}</dd>
             <dt className="text-muted-foreground">Horário</dt>
             <dd>{formatHours(catalog.settings.opensAt, catalog.settings.closesAt)}</dd>
-            <dt className="text-muted-foreground">Total</dt>
-            <dd className="font-mono text-xl font-bold">{formatBRL(price.price)}</dd>
+            <dt className="text-muted-foreground">{withoutCredit ? 'Preço de tabela' : 'Total'}</dt>
+            <dd className={withoutCredit ? 'font-mono text-muted-foreground line-through' : 'font-mono text-xl font-bold'}>{formatBRL(price.price)}</dd>
+            {withoutCredit && (
+              <>
+                <dt className="text-muted-foreground">Com VIP</dt>
+                <dd className="font-mono text-xl font-bold">
+                  {withCredit?.usesCredit ? (withCredit.amount === 0 ? '1 crédito, sem cobrança' : `1 crédito + ${formatBRL(withCredit.amount)}`) : formatBRL(withoutCredit.amount)}
+                </dd>
+              </>
+            )}
           </dl>
-          <p className="text-xs text-muted-foreground">Preço da tabela {catalog.priceVersionLabel}. O valor fica registrado na reserva.</p>
+          <p className="text-xs text-muted-foreground">
+            Preço da tabela {catalog.priceVersionLabel}. O valor fica registrado na reserva.
+            {vip && coversDate && ` Você tem ${cycleCredits} de ${vip.membership.terms.creditsPerCycle} créditos VIP no ciclo desta data.`}
+          </p>
         </Card>
 
         {!catalog.dateCheck.ok ? (
@@ -84,7 +103,15 @@ export default async function ReservarPage({ searchParams }: Props) {
           </Alert>
         ) : (
           <Card>
-            <HoldForm station={station.code} date={sp.data} plan={plan} requestKey={randomBytes(12).toString('base64url')} policy={policy} holdMinutes={catalog.settings.holdMinutes} />
+            <HoldForm
+              station={station.code}
+              date={sp.data}
+              plan={plan}
+              requestKey={randomBytes(12).toString('base64url')}
+              policy={policy}
+              holdMinutes={catalog.settings.holdMinutes}
+              vip={withCredit?.usesCredit && withoutCredit ? { credit: withCredit.amount === 0 ? 'Usar 1 crédito (sem cobrança)' : `Usar 1 crédito e pagar ${formatBRL(withCredit.amount)}`, pay: `Pagar ${formatBRL(withoutCredit.amount)} com desconto VIP e guardar o crédito`, free: withCredit.amount === 0 } : null}
+            />
           </Card>
         )}
         <Button asChild variant="outline-ink" className="w-fit"><Link href={back}>Voltar para a disponibilidade</Link></Button>
