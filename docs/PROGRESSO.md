@@ -27,7 +27,7 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | E-mails | **simulado** | caixa em `/demo/emails` |
 | Varredura periódica de bloqueios | não validado | `instrumentation.ts`; a varredura em si é testada |
 | Telas em 390 e 1440 px sem rolagem horizontal | verificado | `docs/evidencias/*` e medição no navegador (375 px) |
-| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 73 testes, build ok |
+| Lint, tipos, testes e build | verificado | 0 erros de lint (2 avisos de `<img>` em SVG da marca), 76 testes, build ok |
 
 ## Módulos seguintes
 
@@ -69,4 +69,5 @@ Atualizado em 14/12/2026. Legenda: **verificado** (teste automático ou conferê
 | Tabela v3: degraus de R$ 30 e R$ 60 entre os planos, descrições dos planos revistas | Verificado; preços cobertos pelos testes de reserva e upgrade |
 | Assinatura VIP mensal e anual: pagamento simulado pelo webhook, créditos por ciclo, desconto, agenda de 90 dias, 8 vagas | Verificado em 1440 px e 390 px; regras cobertas por testes unitários e de banco |
 | Faturamento com a assinatura em parcelas mensais e o custo das diárias por crédito | Verificado por teste |
+| Passe de entrada por QR code e leitura pela câmera na recepção | Verificado no navegador colando o conteúdo do QR; leitura pela câmera depende de dispositivo com câmera; regras cobertas por testes de banco |
 | Fabricação e clube (próximos módulos) | Pendente |

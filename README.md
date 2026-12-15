@@ -6,7 +6,7 @@
 
 [![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
 ![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-73%20aprovados-2EAD33?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-76%20aprovados-2EAD33?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
@@ -67,6 +67,7 @@ A plataforma tem uma área pública e um painel interno. O painel mostra a cada 
 | **Pessoas e papéis** | Administração | Clientes e equipe, e-mail confirmado, número de reservas e troca de papel registrada (ninguém muda o próprio papel) |
 | **Preços e custos** | Administração | Tabelas de preço versionadas com data de início (reservas mantêm a tabela com que foram feitas) e parâmetros de custo do faturamento |
 | **Registro de ações** | Administração | Quem fez o quê e quando, com filtro por ação e destaque das ações sensíveis |
+| **Passe de entrada** | Cliente e recepção | A reserva confirmada gera um QR code; na recepção, a leitura pela câmera confere data, pagamento e equipamentos e libera a estação num passo só |
 | **Assinatura VIP** | Cliente | Mensal ou anual: diárias inclusas por ciclo, desconto além delas, agenda de 90 dias e escolha entre usar o crédito ou pagar com desconto |
 | **Assinaturas VIP (admin)** | Administração | Vagas ocupadas, receita mensal recorrente e vigência de cada assinatura |
 | **Equipamentos monitorados** | Administração | Cadastro de workstations, impressora 3D e nobreak com chave própria por equipamento (mostrada uma vez, guardada como hash) e troca de chave |
@@ -191,7 +192,7 @@ Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 ```powershell
 npm run typecheck   # TypeScript estrito
 npm run lint        # ESLint
-npm test            # 73 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm test            # 76 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
 npm run build       # build de produção
 ```
 
@@ -200,6 +201,7 @@ Os testes de integração cobrem concorrência na reserva, ciclo de vida do paga
 ## Roteiro de demonstração
 
 1. **Início** (`/`): compare as três diárias (R$ 369, R$ 399, R$ 459, tabela v3 calculada em `docs/CUSTOS.md`), veja o exemplo de upgrade 369 → +30 → +60 = 459, o VIP e os preços de impressão 3D.
+1. **Entrada por QR** (`/operacao/entrada`, recepção): leia o passe que aparece na página da reserva confirmada; a entrada é registrada e a estação liberada.
 1. **VIP** (`/vip`): assine o VIP Mensal ou Anual, aprove o pagamento no simulador e reserve uma Bancada com crédito: a reserva já nasce confirmada, sem cobrança.
 2. **Disponibilidade**: filtre por "Osciloscópio". Só aparecem estações que comportam Instrumentação; o MIC-02 está em manutenção, então sobra um microscópio.
 3. Clique em **Reservar** sem estar logado: a entrada guarda a seleção e devolve você para a revisão. Entre como Ana.

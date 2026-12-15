@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { HoldCountdown, PayForm, SimulatorForm, CancelForm, UpgradeForm } from './forms'
 import { requireUser } from '@/server/session'
 import { getBooking } from '@/server/bookings'
+import { bookingPass } from '@/server/access-pass'
 import { priceVersion } from '@/server/catalog'
 import { db } from '@/server/firebase'
 import { C } from '@/server/store'
@@ -37,7 +38,7 @@ export default async function ReservaPage({ params }: Props) {
   const user = await requireUser(`/reservas/${id}`)
   const b = await getBooking(user, id)
   if (!b) notFound()
-  const settings = await loadSettings()
+  const [settings, pass] = await Promise.all([loadSettings(), b.status === 'confirmada' ? bookingPass(user, id) : null])
   const tz = settings.timezone
   const demo = isDemoMode()
   const holding = b.status === 'aguardando_pagamento'
@@ -122,8 +123,21 @@ export default async function ReservaPage({ params }: Props) {
 
           {b.status === 'confirmada' && (
             <Alert tone="success" title="Reserva confirmada">
-              <p>Apresente o código {b.code} na recepção. A estação fica pronta às {settings.opensAt.replace(/^0/, '').replace(':00', 'h').replace(':', 'h')}.</p>
+              <p>Mostre o QR code abaixo na recepção. A estação fica pronta às {settings.opensAt.replace(/^0/, '').replace(':00', 'h').replace(':', 'h')}.</p>
             </Alert>
+          )}
+
+          {pass && (
+            <Card className="flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
+              <div className="w-44 shrink-0 overflow-hidden rounded-lg bg-marfim p-2 [&>svg]:h-auto [&>svg]:w-full" role="img" aria-label={`QR code de entrada da reserva ${pass.code}`} dangerouslySetInnerHTML={{ __html: pass.svg }} />
+              <div>
+                <CardTitle>Passe de entrada</CardTitle>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  No dia {formatBusinessDate(b.date, 'numeric')}, mostre este código na recepção. Depois da leitura, a {b.stationName} é liberada e você vai direto para ela.
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">Sem o celular? Informe o código <span className="font-mono text-foreground">{pass.code}</span> e um documento com foto.</p>
+              </div>
+            </Card>
           )}
 
           {pendingUpgrade && (

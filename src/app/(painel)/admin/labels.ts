@@ -26,6 +26,7 @@ export const ACTION_LABEL: Record<string, string> = {
   equipamento_cadastrado: 'Equipamento cadastrado',
   assinatura_solicitada: 'Assinatura VIP solicitada',
   reserva_credito_vip: 'Reserva com crédito VIP',
+  entrada_por_qr: 'Entrada por QR code',
   chave_equipamento_trocada: 'Chave de equipamento trocada',
   equipamento_removido: 'Equipamento removido',
 }

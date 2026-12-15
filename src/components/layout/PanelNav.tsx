@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Activity, Cpu, Crown, LayoutDashboard, CalendarDays, Wrench, ReceiptText, ChartColumn, Calculator, Users, Tags, ScrollText, ClipboardList } from 'lucide-react'
+import { Activity, Cpu, Crown, ScanLine, LayoutDashboard, CalendarDays, Wrench, ReceiptText, ChartColumn, Calculator, Users, Tags, ScrollText, ClipboardList } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Role } from '@/server/roles'
 
@@ -27,6 +27,7 @@ export const PANEL_GROUPS: Group[] = [
     label: 'Operação',
     items: [
       { href: '/operacao', label: 'Agenda do dia', icon: CalendarDays, roles: ['operacao', 'financeiro', 'admin'], exact: true },
+      { href: '/operacao/entrada', label: 'Entrada por QR', icon: ScanLine, roles: ['operacao', 'admin'] },
       { href: '/tecnico', label: 'Painel técnico', icon: Activity, roles: ['operacao', 'admin'] },
       { href: '/operacao/equipamentos', label: 'Manutenção', icon: Wrench, roles: ['operacao', 'financeiro', 'admin'] },
     ],
