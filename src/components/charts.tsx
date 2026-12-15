@@ -17,7 +17,8 @@ function niceMax(v: number): number {
 
 export function ColumnChart({ data, format = 'brl', height = 200, ariaLabel }: { data: Point[]; format?: 'brl' | 'int'; height?: number; ariaLabel: string }) {
   const fmt = (v: number) => (format === 'brl' ? formatBRL(v, { whole: true }) : String(v))
-  const max = niceMax(Math.max(0, ...data.map((d) => d.value)))
+  // Sem valores, a escala vai até R$ 100 (ou 10 unidades) para os rótulos continuarem inteiros.
+  const max = niceMax(Math.max(format === 'brl' ? 10_000 : 10, ...data.map((d) => d.value)))
   const W = 720
   const padL = 64
   const padB = 24
@@ -26,7 +27,7 @@ export function ColumnChart({ data, format = 'brl', height = 200, ariaLabel }: {
   const slot = plotW / Math.max(1, data.length)
   const bar = Math.max(2, Math.min(28, slot - 2))
   const every = Math.max(1, Math.ceil(data.length / 10))
-  const ticks = [0, 0.5, 1].map((t) => t * max)
+  const ticks = [0, 0.5, 1].map((t) => Math.round(t * max))
   return (
     <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={ariaLabel} className="h-auto w-full overflow-visible">
       {ticks.map((t) => {

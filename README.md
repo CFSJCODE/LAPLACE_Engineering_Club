@@ -6,7 +6,7 @@
 
 [![Produção](https://img.shields.io/badge/produção-laplaceengineeringclub.vercel.app-D8A171?style=flat-square&logo=vercel&logoColor=white)](https://laplaceengineeringclub.vercel.app)
 ![Status](https://img.shields.io/badge/status-demonstração-195966?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-64%20aprovados-2EAD33?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-65%20aprovados-2EAD33?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-pt--BR-0A1B2C?style=flat-square)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
@@ -182,7 +182,7 @@ Contas sintéticas, só no emulador, todas com a senha `laplace-demo-2026`:
 ```powershell
 npm run typecheck   # TypeScript estrito
 npm run lint        # ESLint
-npm test            # 64 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
+npm test            # 65 testes; precisa dos emuladores de pé (projeto demo-laplace-test)
 npm run build       # build de produção
 ```
 
