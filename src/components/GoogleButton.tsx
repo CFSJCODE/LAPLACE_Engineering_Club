@@ -65,20 +65,19 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
 
   useEffect(() => {
     if (!googleEnabled()) return
-    if (sameOriginAuth()) {
-      // Volta do Google pela página inteira: conclui a entrada.
-      getRedirectResult(clientAuth())
-        .then((cred) => {
-          if (!cred) return
-          setPending(true)
-          return finish(cred)
-        })
-        .catch((err) => {
-          setError(errorMessage(err))
-          setPending(false)
-        })
-      return
-    }
+    // Volta do Google pela página inteira (caminho normal no mesmo domínio, ou plano B quando o
+    // navegador bloqueia a janela): conclui a entrada.
+    getRedirectResult(clientAuth())
+      .then((cred) => {
+        if (!cred) return
+        setPending(true)
+        return finish(cred)
+      })
+      .catch((err) => {
+        setError(errorMessage(err))
+        setPending(false)
+      })
+    if (sameOriginAuth()) return
     // Carrega já na abertura da página a ligação com o Google (o iframe do Firebase). Sem isso, o
     // clique espera essa carga antes de abrir a janela e o navegador entende a janela como pop-up.
     const a = clientAuth() as Auth & { _popupRedirectResolver?: { _initialize(auth: Auth): Promise<unknown> } }
@@ -108,6 +107,14 @@ export function GoogleButton({ next, label = 'Entrar com Google' }: { next: stri
     try {
       await finish(await popup)
     } catch (err) {
+      // Janela bloqueada: em vez de pedir ao cliente para mexer no navegador, vai ao Google na página inteira.
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''
+      if (code === 'auth/popup-blocked') {
+        return void signInWithRedirect(a, provider()).catch((e) => {
+          setError(errorMessage(e))
+          setPending(false)
+        })
+      }
       setError(errorMessage(err))
       setPending(false)
     }
